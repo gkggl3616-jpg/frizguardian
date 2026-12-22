@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -74,24 +75,25 @@ jobs:
           FRIZ_SIGNING_KEY_PASSWORD: ${{ secrets.FRIZ_SIGNING_KEY_PASSWORD }}
         run: |
           gradle -p frizguardian :app:testDebugUnitTest --no-daemon
-          gradle -p frizspace :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          gradle -p frizspace :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --no-daemon
 
       - name: Verify bundled APK
         run: |
           mkdir -p dist
+          cp frizspace/app/build/outputs/apk/release/app-release-unsigned.apk dist/mobile-unsigned.apk
           unzip -p frizspace/app/build/outputs/apk/debug/app-debug.apk lib/arm64-v8a/libfrizqemu.so | cmp - frizspace/app/src/main/jniLibs/arm64-v8a/libfrizqemu.so
           cp frizspace/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/workspace-tests.apk
-          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.7.0.apk
-          unzip -p dist/FrizSpace-0.7.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
+          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.8.0.apk
+          unzip -p dist/FrizSpace-0.8.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
           cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.5.0.apk
           apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$apksigner" verify --print-certs dist/FrizSpace-0.7.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
+          "$apksigner" verify --print-certs dist/FrizSpace-0.8.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
           "$apksigner" verify --print-certs dist/FrizGuardian-0.5.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
           cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FrizSpace-0.7.0-arm64
+          name: FrizSpace-0.8.0-arm64
           path: dist/*.apk
           if-no-files-found: error
 
@@ -108,8 +110,17 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: FrizSpace-0.7.0-arm64
+          name: FrizSpace-0.8.0-arm64
           path: dist
+
+      - name: Prepare previous build for coexistence test
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: FrizSpace-0.7.0-arm64
+          run-id: 51043472266
+          github-token: ${{ github.token }}
+          path: previous
 
       - name: Enable emulator KVM
         run: |
@@ -134,11 +145,13 @@ jobs:
             adb shell settings put global window_animation_scale 1
             adb shell settings put global transition_animation_scale 1
             adb shell settings put global animator_duration_scale 1
-            adb install -r dist/FrizSpace-0.7.0.apk
+            if [ -f previous/FrizSpace-0.7.0.apk ]; then echo "aa833cd5146740f024c0d3dd9195b7a7821eae8c178073985c948ed0f944fcbb  previous/FrizSpace-0.7.0.apk" | sha256sum -c - && adb install previous/FrizSpace-0.7.0.apk; fi
+            adb install -r dist/FrizSpace-0.8.0.apk
+            if [ -f previous/FrizSpace-0.7.0.apk ]; then adb shell pm path app.friz.space && adb shell pm path app.friz.space.mobile; fi
             adb install -r -t dist/workspace-tests.apk
-            adb shell am instrument -w app.friz.space.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
-            adb shell am force-stop app.friz.space
-            adb shell am start -W -n app.friz.space/.c_main_activity
+            adb shell am instrument -w app.friz.space.mobile.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
+            adb shell am force-stop app.friz.space.mobile
+            adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             sleep 3.2
             adb exec-out screencap -p > screenshots/01-FrizSpace-intro.png
             sleep 6
@@ -162,7 +175,7 @@ jobs:
             adb shell uiautomator dump /sdcard/frizspace-ui.xml >/dev/null
             adb pull /sdcard/frizspace-ui.xml "$RUNNER_TEMP/frizspace-ui.xml" >/dev/null
             python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'Ekle: com.android.settings'
-            sleep 6
+            for attempt in $(seq 1 15); do adb shell uiautomator dump /sdcard/import.xml >/dev/null && adb exec-out cat /sdcard/import.xml | grep -q '2 paket' && break; sleep 2; done
             adb exec-out screencap -p > screenshots/05-FrizSpace-queued.png
             adb shell uiautomator dump /sdcard/frizspace-check.xml >/dev/null
             adb pull /sdcard/frizspace-check.xml "$RUNNER_TEMP/frizspace-check.xml" >/dev/null
@@ -189,12 +202,12 @@ jobs:
             python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'BYTE hakkında bilgi'
             sleep 2
             adb exec-out screencap -p > screenshots/09-help.png
-            adb shell pidof app.friz.space
+            adb shell pidof app.friz.space.mobile
             grep -F 'OK (6 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: FrizSpace-0.7.0-screenshots
+          name: FrizSpace-0.8.0-screenshots
           path: screenshots/*.png
           if-no-files-found: warn

@@ -36,6 +36,8 @@ class c_machine_activity : ComponentActivity() {
     private var install_progress by mutableIntStateOf(0)
     private var status by mutableStateOf("")
     private var frame by mutableStateOf<Bitmap?>(null)
+    private val packages by lazy { app.friz.space.packages.c_guest_package_store(this) }
+    private var share_apk by mutableStateOf(false)
     private var scanning by mutableStateOf(false)
     private var confirm by mutableStateOf(false)
 
@@ -80,6 +82,12 @@ class c_machine_activity : ComponentActivity() {
                             Text(status, color = MaterialTheme.colorScheme.primary)
                         if (supported && ready && !running) {
                             Text("İlk açılış birkaç dakika sürebilir. Ekranı açık tut ve uygulamadan ayrılma. Sanal diskler cihazda saklanır.")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = share_apk, onCheckedChange = { share_apk = it })
+                                Text("APK’yı salt okunur USB ile paylaş")
+                            }
+                            if (share_apk)
+                                Text("Tek APK · en fazla 480 MiB. Sanal Android’de Dosyalar → USB → base.apk yolunu aç.")
                             Button(onClick = ::start_machine) { Text("Android’i başlat") }
                         }
                         if (running) {
@@ -149,7 +157,13 @@ class c_machine_activity : ComponentActivity() {
         if (running)
             return
 
-        val session = c_virtual_machine(store)
+        val transfer = if (share_apk) packages.transfer_directory() else null
+        if (share_apk && transfer == null) {
+            status = "Tek parça, en fazla 480 MiB boyutunda bir APK ekle veya USB paylaşımını kapat."
+            return
+        }
+
+        val session = c_virtual_machine(store, transfer)
         machine = session
         running = true
         status = "Sanal Android başlatılıyor…"

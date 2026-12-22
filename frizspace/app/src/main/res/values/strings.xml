@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FrizSpace</string>
+    <string name="app_name">FrizSpace Mobile</string>
     <string name="studio_name">FRIZSPACE</string>
     <string name="intro_skip">Geç</string>
     <string name="workspace">Sanal çalışma alanı</string>
@@ -36,7 +36,7 @@
     <string name="version">Sürüm: %1$s</string>
     <string name="size">Paket boyutu: %1$s</string>
     <string name="apk_count">%1$d APK parçası</string>
-    <string name="queued_description">Misafir Android çalışmaya başladığında yüklenmek üzere hazırlandı. Şu anda çalıştırılmıyor.</string>
+    <string name="queued_description">Tek parça APK için Kurulum ekranından USB paylaşımını aç. Sanal Android içinde Dosyalar uygulamasından USB sürücüsünü seç ve base.apk dosyasını aç. Kurulum otomatik değildir.</string>
     <string name="android_version">Android</string>
     <string name="android_sdk">%1$s · API %2$d</string>
     <string name="architecture">Mimari</string>

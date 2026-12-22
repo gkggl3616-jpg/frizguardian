@@ -95,6 +95,13 @@ class c_guest_package_store(private val context: Context) {
             directory?.deleteRecursively()
     }
 
+    fun transfer_directory(): File? = synchronized(slot_lock) {
+        val name = preferences.all.values.singleOrNull() as? String ?: return@synchronized null
+        val directory = stored_directory(name) ?: return@synchronized null
+        val file = directory.listFiles()?.singleOrNull() ?: return@synchronized null
+        directory.takeIf { file.name == base_apk && file.isFile && file.length() in 1L..maximum_transfer }
+    }
+
     fun guardian_bundled(): Boolean =
         runCatching { context.assets.open("frizguardian.apk").use { it.read() >= 0 } }.getOrDefault(false)
 
@@ -150,6 +157,7 @@ class c_guest_package_store(private val context: Context) {
     companion object {
         private val slot_lock = Any()
         const val guardian_package = "app.friz.guardian"
+        private const val maximum_transfer = 480L * 1024 * 1024
         private const val reserve_bytes = 128L * 1024 * 1024
         private const val copy_buffer_size = 64 * 1024
         private const val base_apk = "base.apk"

@@ -9,7 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.json.JSONObject
 
-class c_virtual_machine(private val store: c_image_store) {
+class c_virtual_machine(private val store: c_image_store, private val transfer: File? = null) {
     private val events = ConcurrentLinkedQueue<String>()
     @Volatile private var process: Process? = null
     @Volatile private var stopping = false
@@ -43,7 +43,11 @@ class c_virtual_machine(private val store: c_image_store) {
         val frame = File(directory, "frame.ppm")
         val errors = File(directory, "engine.log")
         serial.delete()
-        val child = ProcessBuilder(command).directory(directory).redirectError(errors).start()
+        val arguments = if (transfer == null) command else command + listOf(
+            "-drive", "if=none,id=transfer,format=raw,readonly=on,file=fat:${transfer.absolutePath}",
+            "-device", "qemu-xhci,id=usb", "-device", "usb-storage,bus=usb.0,drive=transfer,removable=on"
+        )
+        val child = ProcessBuilder(arguments).directory(directory).redirectError(errors).start()
         process = child
         try {
             if (stopping)
@@ -106,6 +110,7 @@ class c_virtual_machine(private val store: c_image_store) {
 
                 delay(if (booted) 200L else 850L)
             }
+            check(stopping || !currentCoroutineContext().isActive || child.exitValue() == 0)
         } finally {
             child.destroy()
             if (!child.waitFor(3, java.util.concurrent.TimeUnit.SECONDS))

@@ -12,12 +12,12 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "app.friz.space"
+        applicationId = "app.friz.space.mobile"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 31
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -39,6 +39,8 @@ android {
     packaging.jniLibs.useLegacyPackaging = true
     packaging.jniLibs.keepDebugSymbols += "**/libfrizqemu.so"
     sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))
+
+    sourceSets.getByName("release").assets.srcDir(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))
 
     signingConfigs.getByName("debug") {
         System.getenv("FRIZ_SIGNING_FILE")?.let { signing_file ->
@@ -76,12 +78,6 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.3.2")
 }
 
-androidComponents {
-    beforeVariants(selector().withBuildType("release")) {
-        it.enable = false
-    }
-}
-
 val bundle_guardian_debug by tasks.registering(Sync::class) {
     dependsOn(gradle.includedBuild("frizguardian").task(":app:assembleDebug"))
     from(rootProject.layout.projectDirectory.file("../frizguardian/app/build/outputs/apk/debug/app-debug.apk"))
@@ -89,6 +85,6 @@ val bundle_guardian_debug by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))
 }
 
-tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
+tasks.matching { it.name == "mergeDebugAssets" || it.name == "mergeReleaseAssets" }.configureEach {
     dependsOn(bundle_guardian_debug)
 }
