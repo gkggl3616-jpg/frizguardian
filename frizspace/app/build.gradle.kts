@@ -85,6 +85,6 @@ val bundle_guardian_debug by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))
 }
 
-tasks.matching { it.name == "mergeDebugAssets" || it.name == "mergeReleaseAssets" }.configureEach {
+tasks.matching { it.name == "preBuild" || it.name.contains("Lint") || it.name.endsWith("Assets") }.configureEach {
     dependsOn(bundle_guardian_debug)
 }
