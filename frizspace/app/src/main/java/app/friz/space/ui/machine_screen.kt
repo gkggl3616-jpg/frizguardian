@@ -119,6 +119,20 @@ fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Fl
             val density = LocalDensity.current
             val end = with(density) { (maxWidth - diameter).toPx().coerceAtLeast(0f) }
             val bottom = with(density) { (maxHeight - diameter).toPx().coerceAtLeast(0f) }
+            if (booted && image != null && !paused) {
+                var guardian by remember(end, bottom) { mutableStateOf(Offset(0f, bottom * 0.35f)) }
+                Surface(
+                    onClick = scan, shape = CircleShape, color = Color(0xe6101c2b),
+                    modifier = Modifier.offset { IntOffset(guardian.x.roundToInt(), guardian.y.roundToInt()) }.size(diameter).pointerInput(end, bottom) {
+                        detectDragGestures { change, delta ->
+                            change.consume()
+                            guardian = Offset((guardian.x + delta.x).coerceIn(0f, end), (guardian.y + delta.y).coerceIn(0f, bottom))
+                        }
+                    }
+                ) {
+                    Image(painterResource(R.drawable.ic_frizguardian), "FrizGuardian aramasını aç", Modifier.padding(6.dp))
+                }
+            }
             var position by remember(end, bottom) { mutableStateOf(Offset(end, 0f)) }
             Box(Modifier.offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }) {
                 Surface(

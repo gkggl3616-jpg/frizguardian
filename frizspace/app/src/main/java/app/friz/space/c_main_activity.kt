@@ -44,9 +44,14 @@ class c_main_activity : ComponentActivity() {
 
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
 
+        val startup = getSharedPreferences("launch", MODE_PRIVATE)
+        val first = !startup.getBoolean("introduced", false)
+        if (first)
+            startup.edit().putBoolean("introduced", true).apply()
+
         setContent {
             frizspace_theme {
-                var intro by rememberSaveable { mutableStateOf(true) }
+                var intro by rememberSaveable { mutableStateOf(first) }
 
                 BackHandler(enabled = intro) { intro = false }
 

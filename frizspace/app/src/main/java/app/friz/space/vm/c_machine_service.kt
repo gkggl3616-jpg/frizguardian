@@ -95,7 +95,7 @@ class c_machine_service : Service() {
                 announce()
                 if (share) {
                     status = "Paket imzası doğrulanıyor…"
-                    transfer = withContext(Dispatchers.IO) { packages.prepare_transfer() }
+                    withContext(Dispatchers.IO) { transfer = packages.prepare_transfer() }
                 }
                 if (!ready) {
                     installing = true
@@ -136,7 +136,7 @@ class c_machine_service : Service() {
                     else -> "Motor durdu · ${exception.javaClass.simpleName}. Sanal disk korundu."
                 }
             } finally {
-                withContext(NonCancellable + Dispatchers.IO) { transfer?.deleteRecursively() }
+                withContext(NonCancellable + Dispatchers.IO) { transfer?.let(packages::release_transfer) }
                 machine = null
                 installing = false
                 frame = null

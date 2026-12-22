@@ -23,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.friz.space.ui.frizspace_theme
 import app.friz.space.ui.live_scan
+import app.friz.space.ui.c_scan_session
 import app.friz.space.ui.machine_progress
 import app.friz.space.ui.machine_screen
 import app.friz.space.vm.c_machine_service
@@ -75,6 +76,7 @@ class c_machine_activity : ComponentActivity() {
     private fun session_screen(service: c_machine_service) {
         val machine = service.machine
         val image = service.frame
+        val scan_session = remember(machine) { c_scan_session() }
         var confirmation by remember(machine, service.installing) { mutableStateOf<String?>(null) }
         val keep_awake = service.installing || machine != null && !service.paused
         DisposableEffect(keep_awake) {
@@ -84,8 +86,7 @@ class c_machine_activity : ComponentActivity() {
         }
 
         if (machine != null && service.booted && scanning && image != null) {
-            BackHandler { scanning = false }
-            live_scan(image) { scanning = false }
+            live_scan(image, scan_session) { scanning = false }
             return
         }
 

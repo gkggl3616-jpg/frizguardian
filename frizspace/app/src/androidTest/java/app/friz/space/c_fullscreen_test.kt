@@ -34,8 +34,11 @@ class c_fullscreen_test {
         menu.assertIsDisplayed()
         compose.waitForIdle()
         val automation = instrumentation.uiAutomation
-        for (attempt in 1..12) {
-            val tutorial = automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Got it")?.firstOrNull { it.packageName == "com.android.systemui" }
+        val service = requireNotNull(automation.serviceInfo)
+        service.flags = service.flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = service
+        for (attempt in 1..14) {
+            val tutorial = automation.windows.mapNotNull { it.root }.flatMap { it.findAccessibilityNodeInfosByText("Got it") }.firstOrNull { it.isClickable && it.text?.toString()?.equals("Got it", true) == true }
             if (tutorial != null) {
                 tutorial.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
                 break

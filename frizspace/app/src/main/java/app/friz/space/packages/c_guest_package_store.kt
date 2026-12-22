@@ -93,7 +93,7 @@ class c_guest_package_store(private val context: Context) {
         val directory = preferences.getString(package_name, null)?.let(::stored_directory)
 
         if (preferences.edit().remove(package_name).commit())
-            directory?.deleteRecursively()
+            directory?.takeUnless { it == mounted }?.deleteRecursively()
     }
 
     fun prepare_transfer(): File = synchronized(slot_lock) {
@@ -102,21 +102,34 @@ class c_guest_package_store(private val context: Context) {
         val files = requireNotNull(source.listFiles())
         require(files.size in 1..maximum_parts && files.sumOf { it.length() } in 1L..maximum_transfer)
         require(verifier.verify(source).packageName == selected.key)
+        check(mounted == null)
+        if (files.size == 1) {
+            mounted = source
+            return@synchronized source
+        }
         val transfer = File(context.noBackupFilesDir, "guest_usb")
         transfer.deleteRecursively()
         check(transfer.mkdir())
         try {
             for (file in files)
-                Files.createLink(File(transfer, file.name).toPath(), file.toPath())
-            if (files.size > 1)
-                context.assets.open("frizloader.apk").use { input ->
-                    File(transfer, "FrizLoader.apk").outputStream().use { input.copyTo(it) }
-                }
+                file.inputStream().use { copy_apk(it, File(transfer, file.name), file.length()) }
+            context.assets.open("frizloader.apk").use { input ->
+                File(transfer, "FrizLoader.apk").outputStream().use { input.copyTo(it) }
+            }
+            mounted = transfer
             transfer
         } catch (exception: Exception) {
             transfer.deleteRecursively()
             throw exception
         }
+    }
+
+    fun release_transfer(directory: File) = synchronized(slot_lock) {
+        if (directory != mounted)
+            return@synchronized
+        mounted = null
+        if (directory.name !in preferences.all.values)
+            directory.deleteRecursively()
     }
 
     fun guardian_bundled(): Boolean =
@@ -144,7 +157,7 @@ class c_guest_package_store(private val context: Context) {
             check(preferences.edit().putString(application.package_name, directory.name).commit())
 
             committed = true
-            previous?.takeIf { it != directory }?.deleteRecursively()
+            previous?.takeIf { it != directory && it != mounted }?.deleteRecursively()
             return application
         } finally {
             if (!committed)
@@ -176,6 +189,7 @@ class c_guest_package_store(private val context: Context) {
 
     companion object {
         private val slot_lock = Any()
+        private var mounted: File? = null
         const val guardian_package = "app.friz.guardian"
         private const val loader_package = "app.friz.loader"
         private const val maximum_parts = 128

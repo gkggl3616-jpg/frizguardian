@@ -171,7 +171,8 @@ jobs:
             if [ -f dist/previous-check.apk ]; then adb install dist/previous-check.apk; fi
             adb install -r dist/mobile-check.apk
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
-            adb shell pidof app.friz.space.mobile
+            sleep 2
+            adb shell pidof app.friz.space.mobile || (adb logcat -b crash -d && adb shell dumpsys activity activities | grep -i friz && exit 1)
             adb uninstall app.friz.space.mobile
             adb install -r dist/FrizSpace-2.0.0-rc1.apk
             adb install -r -t dist/workspace-tests.apk
@@ -184,17 +185,19 @@ jobs:
             adb shell "run-as app.friz.space.mobile sh -c 'cat > loader.apk'" < dist/loader.apk
             adb shell "run-as app.friz.space.mobile sh -c 'cat > split.apk'" < dist/split.apk
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
+            sleep 2.6
+            adb exec-out screencap -p > screenshots/01-FrizSpace-intro.png
             adb shell am instrument -w app.friz.space.mobile.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
             adb exec-out run-as app.friz.space.mobile cat files/fullscreen.png > screenshots/10-FrizSpace-Mobile-boot.png
             adb exec-out run-as app.friz.space.mobile cat files/controls.png > screenshots/11-FrizSpace-controls.png
             adb exec-out run-as app.friz.space.mobile cat files/report.png > screenshots/12-FrizSpace-report.png
+            adb exec-out run-as app.friz.space.mobile cat files/search.png > screenshots/14-FrizGuardian-search.png
+            adb exec-out run-as app.friz.space.mobile cat files/matches.png > screenshots/15-FrizGuardian-matches.png
             adb shell am force-stop app.friz.space.mobile
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
-            sleep 3.2
-            adb exec-out screencap -p > screenshots/01-FrizSpace-intro.png
             python3 frizspace/tools/screens.py
             adb shell pidof app.friz.space.mobile
-            grep -F 'OK (16 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (17 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()
