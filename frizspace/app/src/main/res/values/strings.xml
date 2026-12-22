@@ -4,8 +4,8 @@
     <string name="studio_name">FRIZSPACE</string>
     <string name="intro_skip">Geç</string>
     <string name="workspace">Sanal çalışma alanı</string>
-    <string name="engine_unavailable">Sanal makine hazır değil</string>
-    <string name="engine_description">APK paketleri misafir Android kurulumu için özel depolamada hazırlanır. Çalışan bir misafir sistem henüz bağlı değil.</string>
+    <string name="engine_unavailable">Sanal Android</string>
+    <string name="engine_description">Deneysel ARM64 motoru · LineageOS 24. Eklenen APK’lar ayrı saklanır.</string>
     <string name="device_check">Cihaz kontrolü</string>
     <string name="applications">Uygulamalar</string>
     <string name="count_of_packages">%1$d paket</string>

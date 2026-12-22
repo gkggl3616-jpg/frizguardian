@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'vm/arm64-boot-test']
     paths:
       - 'frizspace/**'
       - 'frizguardian/**'
@@ -48,6 +48,25 @@ jobs:
             printf 'FRIZ_SIGNING_FILE=%s\n' "$keyfile" >> "$GITHUB_ENV"
           fi
 
+      - name: Prepare pinned ARM64 runtime
+        run: |
+          set -euo pipefail
+          native=frizspace/app/src/main/jniLibs/arm64-v8a
+          assets=frizspace/app/src/main/assets
+          mkdir -p "$native" "$assets"
+          curl -fLsS --retry 3 https://github.com/U4PLUS/qemu-android/releases/download/v11.1.4-arm64/qemu-11.1.4-aarch64-guest.tar.gz -o "$RUNNER_TEMP/qemu.tar.gz"
+          echo "d09651326ffcc9f81e801e522bf690d080f973ef1e6f539db9c25637c2039b17  $RUNNER_TEMP/qemu.tar.gz" | sha256sum -c -
+          tar -xOzf "$RUNNER_TEMP/qemu.tar.gz" ./bin/qemu-system-aarch64 > "$native/libfrizqemu.so"
+          chmod 755 "$native/libfrizqemu.so"
+          tar -xOzf "$RUNNER_TEMP/qemu.tar.gz" ./COPYING > "$assets/QEMU-COPYING"
+          tar -xOzf "$RUNNER_TEMP/qemu.tar.gz" ./BUILD-INFO > "$assets/QEMU-BUILD"
+          curl -fLsS --retry 3 https://deb.debian.org/debian/pool/main/e/edk2/qemu-efi-aarch64_2025.02-8+deb13u1_all.deb -o "$RUNNER_TEMP/uefi.deb"
+          echo "a00b2411a79c8aeafd95a7c868ac3cd1aab592f1af9fff965f02d81a625276ed  $RUNNER_TEMP/uefi.deb" | sha256sum -c -
+          dpkg-deb -x "$RUNNER_TEMP/uefi.deb" "$RUNNER_TEMP/firmware"
+          cp -L "$RUNNER_TEMP/firmware/usr/share/AAVMF/AAVMF_CODE.fd" "$assets/firmware.fd"
+          cp "$RUNNER_TEMP/firmware/usr/share/doc/qemu-efi-aarch64/copyright" "$assets/EDK2-COPYING"
+          echo "5d3147294c56ce8cb636c57c181776a89bc7ba254274c35698dc5795758052d3  $assets/firmware.fd" | sha256sum -c -
+
       - name: Test and build bundled APK
         env:
           FRIZ_SIGNING_STORE_PASSWORD: ${{ secrets.FRIZ_SIGNING_STORE_PASSWORD }}
@@ -60,18 +79,19 @@ jobs:
       - name: Verify bundled APK
         run: |
           mkdir -p dist
+          unzip -p frizspace/app/build/outputs/apk/debug/app-debug.apk lib/arm64-v8a/libfrizqemu.so | cmp - frizspace/app/src/main/jniLibs/arm64-v8a/libfrizqemu.so
           cp frizspace/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/workspace-tests.apk
-          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.5.0.apk
-          unzip -p dist/FrizSpace-0.5.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
+          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.6.0.apk
+          unzip -p dist/FrizSpace-0.6.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
           cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.5.0.apk
           apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$apksigner" verify --print-certs dist/FrizSpace-0.5.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
+          "$apksigner" verify --print-certs dist/FrizSpace-0.6.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
           "$apksigner" verify --print-certs dist/FrizGuardian-0.5.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
           cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FrizSpace-0.5.0-arm64
+          name: FrizSpace-0.6.0-arm64
           path: dist/*.apk
           if-no-files-found: error
 
@@ -88,7 +108,7 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: FrizSpace-0.5.0-arm64
+          name: FrizSpace-0.6.0-arm64
           path: dist
 
       - name: Enable emulator KVM
@@ -114,7 +134,7 @@ jobs:
             adb shell settings put global window_animation_scale 1
             adb shell settings put global transition_animation_scale 1
             adb shell settings put global animator_duration_scale 1
-            adb install -r dist/FrizSpace-0.5.0.apk
+            adb install -r dist/FrizSpace-0.6.0.apk
             adb install -r -t dist/workspace-tests.apk
             adb shell am instrument -w app.friz.space.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
             adb shell am force-stop app.friz.space
@@ -170,11 +190,11 @@ jobs:
             sleep 2
             adb exec-out screencap -p > screenshots/09-help.png
             adb shell pidof app.friz.space
-            grep -F 'OK (3 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (5 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: FrizSpace-0.5.0-screenshots
+          name: FrizSpace-0.6.0-screenshots
           path: screenshots/*.png
           if-no-files-found: warn

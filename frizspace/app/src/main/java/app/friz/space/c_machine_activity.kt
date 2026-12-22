@@ -1,0 +1,161 @@
+package app.friz.space
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import app.friz.space.ui.frizspace_theme
+import app.friz.space.vm.c_image_store
+import app.friz.space.vm.c_virtual_machine
+import kotlinx.coroutines.*
+
+class c_machine_activity : ComponentActivity() {
+    private val store by lazy { c_image_store(this) }
+    private var machine: c_virtual_machine? = null
+    private var ready by mutableStateOf(false)
+    private var running by mutableStateOf(false)
+    private var installing by mutableStateOf(false)
+    private var progress by mutableIntStateOf(0)
+    private var status by mutableStateOf("")
+    private var frame by mutableStateOf<Bitmap?>(null)
+    private var confirm by mutableStateOf(false)
+
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !installing && !ready)
+            install(uri)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ready = store.ready()
+        val supported = store.engine.canExecute()
+        setContent {
+            frizspace_theme {
+                BackHandler(enabled = running || installing) { if (running) confirm = true }
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.safeDrawingPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Sanal Android", style = MaterialTheme.typography.headlineSmall)
+                        if (!supported)
+                            Text("Bu motor ARM64 cihaz gerektirir. Motor dosyası bulunamadı veya çalıştırılamıyor.")
+                        else if (!ready && !installing) {
+                            Text("LineageOS 24 · ARM64", style = MaterialTheme.typography.titleMedium)
+                            Text("Topluluk imajını tarayıcıdan indir ve ZIP dosyasını açmadan seç. İndirme 1,12 GB. Kurulum için en az 6 GiB boş alan gerekir.")
+                            Text("Deneysel sürüm. Sanal sistem çevrimdışı çalışır. Telefonundaki uygulamalar otomatik olarak aktarılmaz.")
+                            Button(onClick = {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c_image_store.source))) }
+                                    .onFailure { status = "Tarayıcı açılamadı." }
+                            }) { Text("İmajı indir") }
+                            OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("ZIP dosyasını seç") }
+                        }
+                        if (installing) {
+                            LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
+                            Text("İmaj doğrulanıyor ve hazırlanıyor · %$progress")
+                        }
+                        if (status.isNotEmpty())
+                            Text(status, color = MaterialTheme.colorScheme.primary)
+                        if (supported && ready && !running) {
+                            Text("İlk açılış birkaç dakika sürebilir. Ekranı açık tut ve uygulamadan ayrılma. Sanal diskler cihazda saklanır.")
+                            Button(onClick = ::start_machine) { Text("Android’i başlat") }
+                        }
+                        if (running) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                val image = frame
+                                if (image == null)
+                                    CircularProgressIndicator()
+                                else
+                                    Image(image.asImageBitmap(), "Sanal ekran", Modifier.aspectRatio(image.width.toFloat() / image.height).pointerInput(image.width, image.height) {
+                                        detectTapGestures { point ->
+                                            val x = point.x / size.width
+                                            val y = point.y / size.height
+                                            machine?.pointer(x, y, true)
+                                            machine?.pointer(x, y, false)
+                                        }
+                                    })
+                            }
+                            OutlinedButton(onClick = { confirm = true }) { Text("Durdur") }
+                        } else if (!installing)
+                            TextButton(onClick = { finish() }) { Text("Geri") }
+                    }
+                }
+                if (confirm)
+                    AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Sanal makine durdurulsun mu?") },
+                        text = { Text("Zorla durdurmak kaydedilmemiş verileri kaybettirebilir.") },
+                        confirmButton = { TextButton(onClick = { confirm = false; machine?.stop() }) { Text("Durdur") } },
+                        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Vazgeç") } })
+            }
+        }
+    }
+
+    private fun install(uri: Uri) {
+        installing = true
+        status = ""
+        progress = 0
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { store.install(uri) { progress = it } }
+                ready = store.ready()
+                status = "İmaj doğrulandı."
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                status = "Kurulum başarısız. İndirilen ZIP dosyasını ve boş alanı kontrol et."
+            } finally {
+                installing = false
+            }
+        }
+    }
+
+    private fun start_machine() {
+        if (running)
+            return
+
+        val session = c_virtual_machine(store)
+        machine = session
+        running = true
+        status = "Sanal Android başlatılıyor…"
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    session.run { image, booted ->
+                        frame = image
+                        if (booted)
+                            status = "Android açılışı tamamlandı."
+                    }
+                }
+                status = "Sanal makine durdu."
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                status = "Motor durdu veya başlatılamadı."
+            } finally {
+                running = false
+                confirm = false
+                machine = null
+                frame = null
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        machine?.stop()
+        super.onDestroy()
+    }
+}

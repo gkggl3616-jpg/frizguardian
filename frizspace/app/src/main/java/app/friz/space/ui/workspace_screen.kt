@@ -184,6 +184,7 @@ fun workspace_screen(
 
 @Composable
 private fun vm_status_card(inspect: () -> Unit) {
+    val context = LocalContext.current
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -195,8 +196,13 @@ private fun vm_status_card(inspect: () -> Unit) {
             Text(stringResource(R.string.engine_unavailable), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.engine_description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            OutlinedButton(onClick = inspect, shape = RoundedCornerShape(12.dp)) {
-                Text(stringResource(R.string.device_check))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = { context.startActivity(android.content.Intent(context, app.friz.space.c_machine_activity::class.java)) }) {
+                    Text("Kurulum")
+                }
+                OutlinedButton(onClick = inspect, shape = RoundedCornerShape(12.dp)) {
+                    Text(stringResource(R.string.device_check))
+                }
             }
         }
     }

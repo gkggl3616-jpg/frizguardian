@@ -61,4 +61,37 @@ class c_workspace_test {
         assertTrue(store.packages().isEmpty())
         assertTrue(store.installed_packages().any { it.package_name == name })
     }
+
+    @Test
+    fun decode_virtio_screen() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File.createTempFile("frame", ".ppm", context.cacheDir)
+        try {
+            file.writeBytes("P6\n2 1\n255\n".toByteArray() + byteArrayOf(-1, 0, 0, 0, 0, -1))
+            val reader = app.friz.space.vm.c_frame_reader()
+            val bitmap = reader.read(file)
+            assertEquals(android.graphics.Color.RED, bitmap.getPixel(0, 0))
+            assertEquals(android.graphics.Color.BLUE, bitmap.getPixel(1, 0))
+            file.writeText("P6\n99999 99999\n255\n")
+            assertTrue(runCatching { reader.read(file) }.isFailure)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun verify_firmware() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        context.assets.open("firmware.fd").use { stream ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0)
+                    break
+                digest.update(buffer, 0, count)
+            }
+        }
+        assertEquals("5d3147294c56ce8cb636c57c181776a89bc7ba254274c35698dc5795758052d3", digest.digest().joinToString("") { "%02x".format(it) })
+    }
 }
