@@ -67,7 +67,7 @@ fun machine_progress(status: String, progress: Int? = null) {
 }
 
 @Composable
-fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Float, Float, Boolean) -> Unit, scan: () -> Unit, stop: () -> Unit) {
+fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Float, Float, Boolean) -> Unit, scan: () -> Unit, stop: () -> Unit, display_boot: (Boolean) -> Unit = {}) {
     var expanded by remember { mutableStateOf(false) }
     var details by remember(booted) { mutableStateOf(false) }
     val send by rememberUpdatedState(pointer)
@@ -102,9 +102,9 @@ fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Fl
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 if (!booted)
-                    DropdownMenuItem(text = { Text(if (details) "Kuruluma dön" else "Açılış ayrıntıları") }, enabled = image != null,
-                        onClick = { details = !details; expanded = false })
-                DropdownMenuItem(text = { Text("FrizGuardian · Alan seç") }, enabled = image != null, onClick = { expanded = false; scan() })
+                    DropdownMenuItem(text = { Text(if (details) "Kuruluma dön" else "Açılış ayrıntıları") },
+                        onClick = { details = !details; display_boot(details); expanded = false })
+                DropdownMenuItem(text = { Text("FrizGuardian · Alan seç") }, enabled = image != null && booted, onClick = { expanded = false; scan() })
                 DropdownMenuItem(text = { Text("Durdur", color = MaterialTheme.colorScheme.error) }, onClick = { expanded = false; stop() })
             }
         }

@@ -21,6 +21,24 @@ import org.junit.Test
 
 class c_workspace_test {
     @Test
+    fun boot_progress_handles_partial_lines() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val log = java.io.File.createTempFile("boot", ".log", context.cacheDir)
+        val progress = app.friz.space.vm.c_boot_progress()
+        try {
+            log.writeText("Decompressing/system/apex/com.android.bt.capex to /data\nprocessing action (sys.boot_")
+            progress.update(log)
+            assertTrue(progress.description().contains("bt"))
+            assertFalse(progress.completed)
+            log.appendText("completed=1) from init.rc\n")
+            progress.update(log)
+            assertTrue(progress.completed)
+        } finally {
+            log.delete()
+        }
+    }
+
+    @Test
     fun fullscreen_boot_surface() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -30,7 +48,7 @@ class c_workspace_test {
             instrumentation.runOnMainSync {
                 activity.setContent {
                     frizspace_theme {
-                        machine_screen(null, "Sistem paketleri açılıyor…", false, { _, _, _ -> }, {}, {})
+                        machine_screen(null, "Sistem paketleri açılıyor · 3\ntethering\nBu aşamada · 00:06", false, { _, _, _ -> }, {}, {})
                     }
                 }
             }

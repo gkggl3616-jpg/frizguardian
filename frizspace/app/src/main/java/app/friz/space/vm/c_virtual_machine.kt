@@ -12,6 +12,7 @@ import org.json.JSONObject
 class c_virtual_machine(private val store: c_image_store, private val transfer: File? = null) {
     private val events = ConcurrentLinkedQueue<String>()
     @Volatile private var process: Process? = null
+    @Volatile var display_boot = false
     @Volatile private var stopping = false
     private val command = listOf(
         store.engine.absolutePath, "-machine", "virt,gic-version=3", "-accel", "tcg,thread=multi", "-cpu", "max",
@@ -36,7 +37,7 @@ class c_virtual_machine(private val store: c_image_store, private val transfer: 
         process?.destroy()
     }
 
-    suspend fun run(show: (Bitmap, String, Boolean) -> Unit) {
+    suspend fun run(show: (Bitmap?, String, Boolean) -> Unit) {
         check(store.engine.canExecute() && store.ready())
         val directory = store.directory
         val serial = File(directory, "serial.log")
@@ -74,41 +75,24 @@ class c_virtual_machine(private val store: c_image_store, private val transfer: 
 
             check(response().has("QMP"))
             check(request("""{"execute":"qmp_capabilities"}""").has("return"))
-            var booted = false
-            var stage = "Sanal donanım başlatılıyor…"
-            var position = 0L
+            val progress = c_boot_progress()
             val pixels = c_frame_reader()
             while (!stopping && currentCoroutineContext().isActive && child.isAlive) {
                 while (true)
                     request(events.poll() ?: break)
 
-                if (!booted && serial.length() > position) {
-                    RandomAccessFile(serial, "r").use { log ->
-                        log.seek(position)
-                        val end = log.length()
-                        while (log.filePointer < end) {
-                            val line = log.readLine() ?: break
-                            when {
-                                "processing action (sys.boot_completed=1)" in line -> {
-                                    booted = true
-                                    stage = "Android açılışı tamamlandı."
-                                }
-                                "init first stage started" in line -> stage = "Android başlatılıyor…"
-                                "init second stage started" in line -> stage = "Sistem servisleri başlatılıyor…"
-                                "Decompressing/system/apex" in line -> stage = "Sistem paketleri açılıyor…"
-                                "started service 'bootanim'" in line -> stage = "Android arayüzü yükleniyor…"
-                                "Service 'zygote'" in line && "SIGKILL" in line -> stage = "Android yeniden başlatılıyor…"
-                            }
-                        }
-                        position = (end - 128).coerceAtLeast(0)
-                    }
+                progress.update(serial)
+                if (!progress.completed && !display_boot) {
+                    show(null, progress.description(), false)
+                    delay(750)
+                    continue
                 }
 
                 val result = request("""{"execute":"screendump","arguments":{"filename":"frame.ppm"}}""")
                 if (result.has("return"))
-                    show(pixels.read(frame), stage, booted)
+                    show(pixels.read(frame), progress.description(), progress.completed)
 
-                delay(if (booted) 200L else 850L)
+                delay(if (progress.completed) 200L else 750L)
             }
             check(stopping || !currentCoroutineContext().isActive || child.exitValue() == 0)
         } finally {

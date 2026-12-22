@@ -213,7 +213,7 @@ jobs:
             sleep 2
             adb exec-out screencap -p > screenshots/09-help.png
             adb shell pidof app.friz.space.mobile
-            grep -F 'OK (7 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (8 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -66,7 +66,7 @@ class c_machine_activity : ComponentActivity() {
                 }
                 BackHandler(enabled = running || installing) { if (running) confirm = true }
                 if (running)
-                    machine_screen(current, status, booted, { x, y, down -> machine?.pointer(x, y, down) }, { scanning = true }, { confirm = true })
+                    machine_screen(current, status, booted, { x, y, down -> machine?.pointer(x, y, down) }, { scanning = true }, { confirm = true }) { machine?.display_boot = it }
                 else if (installing)
                     machine_progress("Sistem imajı hazırlanıyor", install_progress)
                 else Surface(Modifier.fillMaxSize()) {
