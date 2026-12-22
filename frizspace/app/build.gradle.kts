@@ -16,8 +16,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.10.0"
+        versionCode = 11
+        versionName = "0.11.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -35,6 +35,9 @@ android {
             path = file("src/main/cpp/Android.mk")
         }
     }
+
+    androidResources.noCompress += "zip"
+    System.getenv("FRIZ_SYSTEM_ASSETS")?.let { sourceSets.getByName("release").assets.srcDir(it) }
 
     packaging.jniLibs.useLegacyPackaging = true
     packaging.jniLibs.keepDebugSymbols += "**/libfrizqemu.so"

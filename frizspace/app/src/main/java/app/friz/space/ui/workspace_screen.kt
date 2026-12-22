@@ -204,7 +204,7 @@ private fun vm_status_card(inspect: () -> Unit) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { context.startActivity(android.content.Intent(context, app.friz.space.c_machine_activity::class.java)) }) {
-                    Text("Kurulum")
+                    Text("Android’i aç")
                 }
                 OutlinedButton(onClick = inspect, shape = RoundedCornerShape(12.dp)) {
                     Text(stringResource(R.string.device_check))

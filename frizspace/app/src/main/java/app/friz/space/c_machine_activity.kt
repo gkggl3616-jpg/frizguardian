@@ -1,8 +1,6 @@
 package app.friz.space
 
-import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.view.WindowInsets
@@ -10,7 +8,6 @@ import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
@@ -48,11 +45,6 @@ class c_machine_activity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var confirm by mutableStateOf(false)
 
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && !installing && !ready)
-            install(uri)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.attributes = window.attributes.apply {
@@ -62,6 +54,9 @@ class c_machine_activity : ComponentActivity() {
         window.decorView.post { enter_fullscreen() }
         ready = store.ready()
         val supported = store.engine.canExecute()
+        if (supported && !ready)
+            install()
+
         setContent {
             frizspace_theme {
                 val current = frame
@@ -83,15 +78,8 @@ class c_machine_activity : ComponentActivity() {
                         if (!supported)
                             Text("Bu motor ARM64 cihaz gerektirir. Motor dosyası bulunamadı veya çalıştırılamıyor.")
                         else if (!ready) {
-                            Text("LineageOS 24 · ARM64", style = MaterialTheme.typography.titleMedium)
-                            Text("1,12 GB topluluk imajı indirilir, doğrulanır ve kurulur. En az 6 GiB boş alan gerekir. İlk Android açılışı ayrıca zaman alır.")
-                            Text("Deneysel sürüm. Sanal sistem çevrimdışı çalışır. Telefonundaki uygulamalar otomatik olarak aktarılmaz.")
-                            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { install(null) }) { Text("İndir ve kur · 1,12 GB") }
-                            TextButton(onClick = {
-                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c_image_store.source))) }
-                                    .onFailure { status = "Tarayıcı açılamadı." }
-                            }) { Text("Tarayıcıdan indir") }
-                            OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { picker.launch(arrayOf("*/*")) }) { Text("ZIP dosyasını seç") }
+                            Text("LineageOS 24 · APK’ya dahil. En az 5 GiB boş alan gerekir.")
+                            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = ::install) { Text("Yeniden dene") }
                         }
                         if (status.isNotEmpty())
                             Text(status, color = MaterialTheme.colorScheme.primary)
@@ -119,24 +107,26 @@ class c_machine_activity : ComponentActivity() {
         }
     }
 
-    private fun install(uri: Uri?) {
+    private fun install() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         installing = true
         status = ""
         install_progress = 0
         lifecycleScope.launch {
             try {
-                withContext(Dispatchers.IO) { store.install(uri) { install_progress = it } }
+                withContext(Dispatchers.IO) { store.install { install_progress = it } }
                 ready = store.ready()
                 status = "İmaj doğrulandı."
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                status = "Kurulum tamamlanamadı. Bağlantıyı ve boş alanı kontrol et veya ZIP dosyasını seç."
+                status = "Sistem hazırlanamadı. Boş alanı ve tam sürüm APK’sını kontrol et."
             } finally {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 installing = false
             }
+            if (ready && isActive)
+                start_machine()
         }
     }
 
