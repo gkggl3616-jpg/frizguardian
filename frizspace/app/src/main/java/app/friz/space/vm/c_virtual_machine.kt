@@ -36,7 +36,7 @@ class c_virtual_machine(private val store: c_image_store) {
         process?.destroy()
     }
 
-    suspend fun run(show: (Bitmap, Boolean) -> Unit) {
+    suspend fun run(show: (Bitmap, String) -> Unit) {
         check(store.engine.canExecute() && store.ready())
         val directory = store.directory
         val serial = File(directory, "serial.log")
@@ -71,6 +71,7 @@ class c_virtual_machine(private val store: c_image_store) {
             check(response().has("QMP"))
             check(request("""{"execute":"qmp_capabilities"}""").has("return"))
             var booted = false
+            var stage = "Sanal donanım başlatılıyor…"
             var position = 0L
             val pixels = c_frame_reader()
             while (!stopping && currentCoroutineContext().isActive && child.isAlive) {
@@ -83,8 +84,17 @@ class c_virtual_machine(private val store: c_image_store) {
                         val end = log.length()
                         while (log.filePointer < end) {
                             val line = log.readLine() ?: break
-                            if ("processing action (sys.boot_completed=1)" in line)
-                                booted = true
+                            when {
+                                "processing action (sys.boot_completed=1)" in line -> {
+                                    booted = true
+                                    stage = "Android açılışı tamamlandı."
+                                }
+                                "init first stage started" in line -> stage = "Android başlatılıyor…"
+                                "init second stage started" in line -> stage = "Sistem servisleri başlatılıyor…"
+                                "Decompressing/system/apex" in line -> stage = "Sistem paketleri açılıyor…"
+                                "started service 'bootanim'" in line -> stage = "Android arayüzü yükleniyor…"
+                                "Service 'zygote'" in line && "SIGKILL" in line -> stage = "Android yeniden başlatılıyor…"
+                            }
                         }
                         position = (end - 128).coerceAtLeast(0)
                     }
@@ -92,7 +102,7 @@ class c_virtual_machine(private val store: c_image_store) {
 
                 val result = request("""{"execute":"screendump","arguments":{"filename":"frame.ppm"}}""")
                 if (result.has("return"))
-                    show(pixels.read(frame), booted)
+                    show(pixels.read(frame), stage)
 
                 delay(if (booted) 200L else 850L)
             }

@@ -10,7 +10,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +32,7 @@ class c_machine_activity : ComponentActivity() {
     private var ready by mutableStateOf(false)
     private var running by mutableStateOf(false)
     private var installing by mutableStateOf(false)
-    private var progress by mutableIntStateOf(0)
+    private var install_progress by mutableIntStateOf(0)
     private var status by mutableStateOf("")
     private var frame by mutableStateOf<Bitmap?>(null)
     private var confirm by mutableStateOf(false)
@@ -64,8 +65,8 @@ class c_machine_activity : ComponentActivity() {
                             OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("ZIP dosyasını seç") }
                         }
                         if (installing) {
-                            LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
-                            Text("İmaj doğrulanıyor ve hazırlanıyor · %$progress")
+                            LinearProgressIndicator(progress = { install_progress / 100f }, modifier = Modifier.fillMaxWidth())
+                            Text("İmaj doğrulanıyor ve hazırlanıyor · %$install_progress")
                         }
                         if (status.isNotEmpty())
                             Text(status, color = MaterialTheme.colorScheme.primary)
@@ -80,11 +81,23 @@ class c_machine_activity : ComponentActivity() {
                                     CircularProgressIndicator()
                                 else
                                     Image(image.asImageBitmap(), "Sanal ekran", Modifier.aspectRatio(image.width.toFloat() / image.height).pointerInput(image.width, image.height) {
-                                        detectTapGestures { point ->
-                                            val x = point.x / size.width
-                                            val y = point.y / size.height
-                                            machine?.pointer(x, y, true)
-                                            machine?.pointer(x, y, false)
+                                        awaitEachGesture {
+                                            val first = awaitFirstDown()
+                                            var point = first.position
+                                            machine?.pointer(point.x / size.width, point.y / size.height, true)
+                                            try {
+                                                while (true) {
+                                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
+                                                    point = change.position
+                                                    change.consume()
+                                                    if (!change.pressed)
+                                                        break
+
+                                                    machine?.pointer(point.x / size.width, point.y / size.height, true)
+                                                }
+                                            } finally {
+                                                machine?.pointer(point.x / size.width, point.y / size.height, false)
+                                            }
                                         }
                                     })
                             }
@@ -105,10 +118,10 @@ class c_machine_activity : ComponentActivity() {
     private fun install(uri: Uri) {
         installing = true
         status = ""
-        progress = 0
+        install_progress = 0
         lifecycleScope.launch {
             try {
-                withContext(Dispatchers.IO) { store.install(uri) { progress = it } }
+                withContext(Dispatchers.IO) { store.install(uri) { install_progress = it } }
                 ready = store.ready()
                 status = "İmaj doğrulandı."
             } catch (exception: CancellationException) {
@@ -133,10 +146,9 @@ class c_machine_activity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    session.run { image, booted ->
+                    session.run { image, stage ->
                         frame = image
-                        if (booted)
-                            status = "Android açılışı tamamlandı."
+                        status = stage
                     }
                 }
                 status = "Sanal makine durdu."
