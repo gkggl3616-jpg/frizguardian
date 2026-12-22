@@ -5,6 +5,8 @@ import android.graphics.drawable.Drawable
 import android.text.format.Formatter
 import android.widget.ImageView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -347,7 +349,7 @@ private fun device_details(probe: vm_probe_t?) {
         return
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         device_row(stringResource(R.string.android_version), stringResource(R.string.android_sdk, probe.android_version, probe.sdk_version))
         device_row(stringResource(R.string.architecture), probe.architecture)
         device_row(stringResource(R.string.processor_count), probe.processors.toString())
@@ -355,9 +357,13 @@ private fun device_details(probe: vm_probe_t?) {
         device_row(stringResource(R.string.memory_free), Formatter.formatShortFileSize(context, probe.memory_available))
         device_row(stringResource(R.string.storage_free), Formatter.formatShortFileSize(context, probe.storage_available))
 
+        device_row("GPU", probe.gpu)
+        device_row("Grafik", probe.graphics)
+        val thermal = listOf("Normal", "Hafif", "Orta", "Yüksek", "Kritik", "Acil", "Kapanma")
+        device_row("Isı durumu", thermal.getOrElse(probe.thermal) { "Bilinmiyor" })
         val status = if (probe.kvm_api == null)
             stringResource(R.string.kvm_unknown)
-        else if (probe.kvm_api > 0)
+        else if (probe.kvm_api == 12)
             stringResource(R.string.kvm_available, probe.kvm_api)
         else
             stringResource(R.string.kvm_unavailable)

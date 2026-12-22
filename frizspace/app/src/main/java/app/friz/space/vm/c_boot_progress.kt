@@ -4,24 +4,24 @@ import android.os.SystemClock
 import java.io.File
 import java.io.RandomAccessFile
 
-class c_boot_progress {
+class c_boot_progress(private var position: Long = 0L) {
     private val packages = mutableSetOf<String>()
     private val buffer = ByteArray(64 * 1024)
     private val partial = StringBuilder()
-    private var position = 0L
     private var stage = "Sanal donanım başlatılıyor…"
     private var changed_at = SystemClock.elapsedRealtime()
     private var launches = 0
+    val restarts get() = (launches - 1).coerceAtLeast(0)
     var completed = false
         private set
 
     fun update(serial: File) {
-        if (completed || serial.length() <= position)
+        if (serial.length() <= position)
             return
 
         RandomAccessFile(serial, "r").use { input ->
             input.seek(position)
-            while (!completed) {
+            while (true) {
                 val count = input.read(buffer)
                 if (count <= 0)
                     break
@@ -29,9 +29,11 @@ class c_boot_progress {
                 position += count
                 val chunk = String(buffer, 0, count, Charsets.ISO_8859_1)
                 var start = 0
-                while (start < count && !completed) {
+                while (start < count) {
                     val end = chunk.indexOf('\n', start)
                     if (end == -1) {
+                        if (partial.length > buffer.size)
+                            partial.clear()
                         partial.append(chunk, start, count)
                         break
                     }
@@ -50,7 +52,17 @@ class c_boot_progress {
                 completed = true
                 "Android hazır"
             }
-            "init first stage started" in line -> "Android başlatılıyor…"
+            "init first stage started" in line -> {
+                completed = false
+                launches = 0
+                packages.clear()
+                "Android başlatılıyor…"
+            }
+            "Service 'zygote' (pid" in line && ("received SIGKILL" in line || "exited with status" in line) -> {
+                completed = false
+                "Android uygulama servisi durdu."
+            }
+            completed -> return
             "init second stage started" in line -> "Sistem servisleri başlatılıyor…"
             "Decompressing/system/apex/" in line -> {
                 val name = line.substringAfter("Decompressing/system/apex/").substringBefore(".capex")
@@ -59,6 +71,7 @@ class c_boot_progress {
             }
             "Marking APEXd as activated" in line -> "Sistem paketleri etkinleştirildi"
             "started service 'zygote'" in line -> {
+                completed = false
                 launches++
                 if (launches > 1) "Android yeniden başlatılıyor · $launches" else "Uygulama servisleri başlatılıyor…"
             }

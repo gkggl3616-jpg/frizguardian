@@ -46,5 +46,11 @@ class c_fullscreen_test {
         bitmap.recycle()
         menu.performTouchInput { click() }
         compose.onNodeWithText("Durdur").assertIsDisplayed()
+        compose.waitForIdle()
+        val controls = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        activity.openFileOutput("controls.png", 0).use { assertTrue(controls.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        controls.recycle()
+        compose.onNodeWithText("Tanılama").performClick()
+        compose.onNodeWithText("Oturum raporu").assertIsDisplayed()
     }
 }

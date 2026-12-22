@@ -24,6 +24,8 @@ data class machine_profile_t(
             val free = device.memory_available / mib
             val hardware = device.kvm_api == kvm_version
             val cores = device.processors.coerceIn(1, 4)
+            if (device.thermal >= android.os.PowerManager.THERMAL_STATUS_MODERATE)
+                return machine_profile_t("Lite", 2048, minOf(cores, 2), 432, 768, 128, hardware)
             return when {
                 total >= 7500 && free >= 4608 && cores == 4 -> machine_profile_t("Performans", 3584, cores, 540, 960, 256, hardware)
                 total >= 5500 && free >= 3456 -> machine_profile_t("Standart", 2816, cores, 486, 864, 192, hardware)

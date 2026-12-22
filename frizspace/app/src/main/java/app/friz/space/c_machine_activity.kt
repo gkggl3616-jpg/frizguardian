@@ -1,15 +1,17 @@
 package app.friz.space
 
-import android.graphics.Bitmap
+import android.content.ComponentName
+import android.content.Intent
+import android.content.ServiceConnection
 import android.os.Bundle
-import android.view.WindowManager
+import android.os.IBinder
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,33 +19,34 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import app.friz.space.ui.frizspace_theme
 import app.friz.space.ui.live_scan
 import app.friz.space.ui.machine_progress
 import app.friz.space.ui.machine_screen
-import app.friz.space.vm.c_image_store
-import app.friz.space.vm.c_vm_probe
-import app.friz.space.vm.machine_profile_t
-import app.friz.space.vm.c_virtual_machine
-import kotlinx.coroutines.*
+import app.friz.space.vm.c_machine_service
 
 class c_machine_activity : ComponentActivity() {
-    private val store by lazy { c_image_store(this) }
-    private var machine: c_virtual_machine? = null
-    private val profile by lazy { machine_profile_t.select(c_vm_probe.inspect(this)) }
-    private var ready by mutableStateOf(false)
-    private var running by mutableStateOf(false)
-    private var installing by mutableStateOf(false)
-    private var install_progress by mutableIntStateOf(0)
-    private var status by mutableStateOf("")
-    private var frame by mutableStateOf<Bitmap?>(null)
-    private val packages by lazy { app.friz.space.packages.c_guest_package_store(this) }
+    private var session by mutableStateOf<c_machine_service?>(null)
     private var share_apk by mutableStateOf(false)
-    private var booted by mutableStateOf(false)
     private var scanning by mutableStateOf(false)
-    private var confirm by mutableStateOf(false)
+    private var started = false
+    private var bound = false
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            val service = (binder as c_machine_service.c_connection).service
+            session = service
+            service.background(!started)
+            if (started && service.supported && !service.ready && service.status.isEmpty())
+                service.start(false)
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) {
+            session = null
+            scanning = false
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,121 +55,99 @@ class c_machine_activity : ComponentActivity() {
         }
         window.setDecorFitsSystemWindows(false)
         window.decorView.post { enter_fullscreen() }
-        ready = store.ready()
-        val supported = store.engine.canExecute()
-        if (supported && !ready)
-            install()
-
+        bound = bindService(Intent(this, c_machine_service::class.java), connection, BIND_AUTO_CREATE)
         setContent {
             frizspace_theme {
-                val current = frame
-                if (running && scanning && current != null) {
-                    BackHandler { scanning = false }
-                    live_scan(current) { scanning = false }
-                    return@frizspace_theme
-                }
-                BackHandler(enabled = running || installing) { if (running) confirm = true }
-                if (running)
-                    machine_screen(current, status, booted, { x, y, down -> machine?.pointer(x, y, down) }, { scanning = true }, { confirm = true }) { machine?.display_boot = it }
-                else if (installing)
-                    machine_progress("Sistem imajı hazırlanıyor", install_progress)
-                else Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-                        Image(painterResource(R.drawable.ic_frizspace), null, Modifier.size(78.dp))
-                        Text("FRIZSPACE   /   MOBILE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                        Text("Sanal Android", style = MaterialTheme.typography.headlineSmall)
-                        if (!supported)
-                            Text("Bu motor ARM64 cihaz gerektirir. Motor dosyası bulunamadı veya çalıştırılamıyor.")
-                        else if (!ready) {
-                            Text("LineageOS 24 · APK’ya dahil. En az 5 GiB boş alan gerekir.")
-                            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = ::install) { Text("Yeniden dene") }
-                        }
-                        if (status.isNotEmpty())
-                            Text(status, color = MaterialTheme.colorScheme.primary)
-                        if (supported && ready) {
-                            Text("${profile.name} · ${profile.cores} çekirdek · ${profile.memory} MiB · ${profile.width}×${profile.height}", color = MaterialTheme.colorScheme.primary)
-                            Text(if (profile.hardware) "Önce KVM, gerekirse yazılımsal emülasyon." else "Yazılımsal emülasyon · İlk açılış uzun sürebilir.")
-                            Text("Sanal diskler cihazda saklanır. Açılış sırasında ekranı açık tut.")
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = share_apk, onCheckedChange = { share_apk = it })
-                                Text("APK’yı salt okunur USB ile paylaş")
-                            }
-                            if (share_apk)
-                                Text("Tek APK · en fazla 480 MiB. Sanal Android’de Dosyalar → USB → base.apk yolunu aç.")
-                            Button(onClick = ::start_machine, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Android’i başlat") }
-                        }
-                        TextButton(onClick = { finish() }) { Text("Geri") }
+                val service = session
+                if (service == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (bound) CircularProgressIndicator() else Text("Oturum açılamadı.")
                     }
+                } else {
+                    session_screen(service)
                 }
-                if (confirm)
-                    AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Sanal makine durdurulsun mu?") },
-                        text = { Text("Zorla durdurmak kaydedilmemiş verileri kaybettirebilir.") },
-                        confirmButton = { TextButton(onClick = { confirm = false; machine?.stop() }) { Text("Durdur") } },
-                        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Vazgeç") } })
             }
         }
     }
 
-    private fun install() {
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        installing = true
-        status = ""
-        install_progress = 0
-        lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) { store.install { install_progress = it } }
-                ready = store.ready()
-                status = "İmaj doğrulandı."
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                status = "Sistem hazırlanamadı. Boş alanı ve tam sürüm APK’sını kontrol et."
-            } finally {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                installing = false
-            }
-            if (ready && isActive)
-                start_machine()
+    @Composable
+    private fun session_screen(service: c_machine_service) {
+        val machine = service.machine
+        val image = service.frame
+        var confirmation by remember(machine, service.installing) { mutableStateOf<String?>(null) }
+        val keep_awake = service.installing || machine != null && !service.paused
+        DisposableEffect(keep_awake) {
+            if (keep_awake)
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
-    }
 
-    private fun start_machine() {
-        if (running)
-            return
-
-        val transfer = if (share_apk) packages.transfer_directory() else null
-        if (share_apk && transfer == null) {
-            status = "Tek parça, en fazla 480 MiB boyutunda bir APK ekle veya USB paylaşımını kapat."
+        if (machine != null && service.booted && scanning && image != null) {
+            BackHandler { scanning = false }
+            live_scan(image) { scanning = false }
             return
         }
 
-        val session = c_virtual_machine(store, profile, transfer)
-        booted = false
-        machine = session
-        running = true
-        status = "Sanal Android başlatılıyor…"
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    session.run { image, stage, completed ->
-                        booted = completed
-                        frame = image
-                        status = stage
-                    }
-                }
-                status = "Sanal makine durdu."
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                status = "Motor durdu veya başlatılamadı."
-            } finally {
+        LaunchedEffect(service.booted) {
+            if (!service.booted)
                 scanning = false
-                running = false
-                confirm = false
-                machine = null
-                frame = null
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+
+        BackHandler(enabled = machine != null || service.installing) {
+            confirmation = if (service.installing) "Kurulumu iptal et" else "Durdur"
+        }
+        when {
+            service.installing -> machine_progress("Sistem imajı hazırlanıyor", service.progress)
+            machine != null -> machine_screen(
+                image, service.status, service.booted, machine::pointer, { scanning = true }, { confirmation = "Durdur" },
+                { machine.display_boot = it }, service.paused, machine::suspend_guest, { confirmation = "Yeniden başlat" },
+                machine::power_key, service.metrics, service.thermal
+            )
+            else -> setup_screen(service)
+        }
+        val action = confirmation ?: return
+        AlertDialog(
+            onDismissRequest = { confirmation = null },
+            title = { Text(action) },
+            text = { Text(if (service.installing) "Hazırlanan geçici dosyalar silinecek." else "Kaydedilmemiş değişiklikler kaybolabilir. Mümkünse Android içinden kapat.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (action == "Yeniden başlat") machine?.restart() else service.close()
+                    confirmation = null
+                }) { Text(action) }
+            },
+            dismissButton = { TextButton(onClick = { confirmation = null }) { Text("Vazgeç") } }
+        )
+    }
+
+    @Composable
+    private fun setup_screen(service: c_machine_service) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+                Image(painterResource(R.drawable.ic_frizspace), null, Modifier.size(78.dp))
+                Text("FRIZSPACE   /   MOBILE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                Text("Sanal Android", style = MaterialTheme.typography.headlineSmall)
+                if (service.status.isNotEmpty())
+                    Text(service.status, color = MaterialTheme.colorScheme.primary)
+                if (!service.supported)
+                    Text("ARM64 sanallaştırma motoru bu cihazda kullanılamıyor.")
+                else if (!service.ready)
+                    Button(onClick = { service.start(false) }) { Text("Yeniden dene") }
+                else {
+                    service.profile?.let { profile ->
+                        Text("${profile.name} · ${profile.cores} çekirdek · ${profile.memory} MiB · ${profile.width}×${profile.height}", color = MaterialTheme.colorScheme.primary)
+                        Text(if (profile.hardware) "Önce KVM, gerekirse yazılımsal emülasyon." else "Yazılımsal emülasyon · Açılış uzun sürebilir.")
+                    }
+                    Text("Uygulamadan ayrıldığında oturum duraklatılır. Android bellek ihtiyacı olursa işlemi kapatabilir.")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = share_apk, onCheckedChange = { share_apk = it })
+                        Text("Seçili paketi salt okunur USB ile paylaş")
+                    }
+                    if (share_apk)
+                        Text("Tek APK için Dosyalar → USB → base.apk yolunu aç. Parçalı APK'lar Android içinde uyumlu bir paket yükleyici gerektirir.")
+                    Button(onClick = { service.start(share_apk) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Android’i başlat") }
+                }
+                TextButton(onClick = { finish() }) { Text("Geri") }
             }
         }
     }
@@ -183,13 +164,26 @@ class c_machine_activity : ComponentActivity() {
         controller.hide(WindowInsets.Type.systemBars())
     }
 
+    override fun onStart() {
+        super.onStart()
+        started = true
+        session?.background(false)
+    }
+
     override fun onPause() {
         scanning = false
         super.onPause()
     }
 
+    override fun onStop() {
+        started = false
+        session?.background(true)
+        super.onStop()
+    }
+
     override fun onDestroy() {
-        machine?.stop()
+        if (bound)
+            unbindService(connection)
         super.onDestroy()
     }
 }

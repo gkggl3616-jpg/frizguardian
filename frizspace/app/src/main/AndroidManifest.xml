@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -16,7 +18,10 @@
         android:theme="@style/Theme.FrizSpace"
         android:usesCleartextTraffic="false">
 
-        <activity android:name=".c_machine_activity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="false" />
+        <service android:name=".vm.c_machine_service" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Preserve the user-started local Android guest session while switching apps" />
+        </service>
+        <activity android:name=".c_machine_activity" android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="false" />
         <activity android:name=".c_guardian_activity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="false" />
         <activity android:name=".c_main_activity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="true">
             <intent-filter>

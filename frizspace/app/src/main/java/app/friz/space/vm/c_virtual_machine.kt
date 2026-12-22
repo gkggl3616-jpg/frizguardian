@@ -1,133 +1,170 @@
 package app.friz.space.vm
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import java.io.File
-import java.io.RandomAccessFile
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import org.json.JSONObject
+import kotlinx.coroutines.withTimeoutOrNull
 
-class c_virtual_machine(private val store: c_image_store, profile: machine_profile_t, private val transfer: File? = null) {
-    private val events = ConcurrentLinkedQueue<String>()
+class c_virtual_machine(private val store: c_image_store, profile: machine_profile_t, transfer: File? = null) {
+    private val config = c_machine_config(store, profile, transfer)
+    private val events = c_pointer_queue()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val waking = AtomicBoolean()
+    private val restarting = AtomicBoolean()
     @Volatile private var process: Process? = null
-    @Volatile var display_boot = false
     @Volatile private var stopping = false
-    private val command = listOf(
-        store.engine.absolutePath, "-machine", "virt,gic-version=3"
-    ) + profile.acceleration + listOf(
-        "-cpu", "max", "-object", "iothread,id=storage,poll-max-ns=0",
-        "-smp", profile.cores.toString(), "-m", profile.memory.toString(), "-nodefaults", "-nic", "none", "-display", "none", "-qmp", "stdio",
-        "-serial", "file:serial.log", "-drive", "if=pflash,format=raw,readonly=on,file=firmware.fd",
-        "-drive", "if=pflash,format=qcow2,file=efi_vars.fd", "-drive", "if=none,id=os,file=vda.qcow2,format=qcow2",
-        "-device", "virtio-blk-pci,drive=os,bootindex=1,iothread=storage", "-drive", "if=none,id=data,file=vdb.qcow2,format=qcow2",
-        "-device", "virtio-blk-pci,drive=data,iothread=storage", "-device", "virtio-gpu-pci,romfile=,xres=${profile.width},yres=${profile.height}",
-        "-device", "virtio-rng-pci", "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci"
-    )
+    @Volatile private var background = false
+    @Volatile private var suspended = false
+    @Volatile var display_boot = false
+    @Volatile var hot = false
 
     fun pointer(x: Float, y: Float, down: Boolean) {
-        val horizontal = (x.coerceIn(0f, 1f) * 32767).toInt()
-        val vertical = (y.coerceIn(0f, 1f) * 32767).toInt()
-        val motion = """{"type":"abs","data":{"axis":"x","value":$horizontal}},{"type":"abs","data":{"axis":"y","value":$vertical}}"""
-        val button = """{"type":"btn","data":{"button":"left","down":$down}}"""
-        events.offer("""{"execute":"input-send-event","arguments":{"events":[$motion,$button]}}""")
+        if (background || suspended || stopping)
+            return
+        events.submit(x, y, down)
+        wake.trySend(Unit)
+    }
+
+    fun suspend_guest(value: Boolean) {
+        suspended = value
+        wake.trySend(Unit)
+    }
+
+    fun background(value: Boolean) {
+        background = value
+        wake.trySend(Unit)
+    }
+
+    fun power_key() {
+        waking.set(true)
+        wake.trySend(Unit)
+    }
+
+    fun restart() {
+        restarting.set(true)
+        suspended = false
+        wake.trySend(Unit)
     }
 
     fun stop() {
         stopping = true
+        wake.trySend(Unit)
+    }
+
+    fun terminate() {
+        stop()
         process?.destroy()
     }
 
-    suspend fun run(show: (Bitmap?, String, Boolean) -> Unit) {
+    suspend fun run(show: (Bitmap?, String, Boolean, Boolean, metrics_t) -> Unit) {
         check(store.engine.canExecute() && store.ready())
         val directory = store.directory
         val serial = File(directory, "serial.log")
-        val frame = File(directory, "frame.ppm")
         val errors = File(directory, "engine.log")
         serial.delete()
-        val arguments = if (transfer == null) command else command + listOf(
-            "-drive", "if=none,id=transfer,format=raw,readonly=on,file=fat:${transfer.absolutePath}",
-            "-device", "qemu-xhci,id=usb", "-device", "usb-storage,bus=usb.0,drive=transfer,removable=on"
-        )
-        val child = ProcessBuilder(arguments).directory(directory).redirectError(errors).start()
+        val child = ProcessBuilder(config.command).directory(directory).redirectError(errors).start()
         process = child
         try {
-            if (stopping)
-                return
-
-            val reader = child.inputStream.bufferedReader()
-            val writer = child.outputStream.bufferedWriter()
-
-            fun response(): JSONObject {
-                while (true) {
-                    val line = reader.readLine() ?: error("QEMU kapandı")
-                    val data = JSONObject(line)
-                    if (!data.has("event"))
-                        return data
+            val monitor = c_monitor(child.inputStream, child.outputStream, directory)
+            monitor.connect()
+            val meter = c_engine_metrics(monitor)
+            var metrics = metrics_t()
+            var progress = c_boot_progress()
+            var paused = false
+            var pressed = false
+            var blank_since = 0L
+            var frame: Bitmap? = null
+            var next_frame = 0L
+            var warning = ""
+            while (currentCoroutineContext().isActive && child.isAlive && !stopping) {
+                val hold = suspended || background
+                if (hold != paused) {
+                    if (hold) {
+                        events.clear()
+                        if (pressed)
+                            monitor.request("input-send-event", """{"events":[{"type":"btn","data":{"button":"left","down":false}}]}""")
+                        pressed = false
+                    }
+                    check(monitor.request(if (hold) "stop" else "cont").has("return"))
+                    paused = hold
+                    show(frame, progress.description(), progress.completed, paused, metrics.copy(frames = 0))
                 }
-            }
-
-            fun request(json: String): JSONObject {
-                writer.write(json)
-                writer.newLine()
-                writer.flush()
-                return response()
-            }
-
-            check(response().has("QMP"))
-            check(request("""{"execute":"qmp_capabilities"}""").has("return"))
-            val progress = c_boot_progress()
-            val pixels = c_frame_reader()
-            while (!stopping && currentCoroutineContext().isActive && child.isAlive) {
-                while (true)
-                    request(events.poll() ?: break)
-
-                progress.update(serial)
-                if (!progress.completed && !display_boot) {
-                    show(null, progress.description(), false)
-                    delay(750)
+                if (paused) {
+                    withTimeoutOrNull(1000) { wake.receive() }
                     continue
                 }
 
-                val result = request("""{"execute":"screendump","arguments":{"filename":"frame.ppm"}}""")
-                if (result.has("return"))
-                    show(pixels.read(frame), progress.description(), progress.completed)
+                if (waking.getAndSet(false))
+                    monitor.request("send-key", """{"keys":[{"type":"qcode","data":"power"}]}""")
 
-                delay(if (progress.completed) 200L else 750L)
+                if (restarting.getAndSet(false)) {
+                    events.clear()
+                    pressed = false
+                    check(monitor.request("system_reset").has("return"))
+                    progress = c_boot_progress(serial.length())
+                    frame = null
+                    blank_since = 0
+                    warning = ""
+                    show(null, progress.description(), false, false, metrics)
+                }
+
+                while (true) {
+                    val point = events.take() ?: break
+                    if (monitor.request("input-send-event", point.arguments()).has("error"))
+                        warning = "Sanal giriş aygıtı yanıt vermedi."
+                    pressed = point.down
+                }
+
+                val now = SystemClock.elapsedRealtime()
+                if (now < next_frame) {
+                    withTimeoutOrNull(next_frame - now) { wake.receive() }
+                    continue
+                }
+
+                progress.update(serial)
+                val visible = progress.completed || display_boot
+                val previous = frame
+                frame = if (visible) monitor.capture() else null
+                if (progress.completed && (frame == null || monitor.blank)) {
+                    if (blank_since == 0L)
+                        blank_since = now
+                    if (now - blank_since >= 8000)
+                        warning = "Android çalışıyor, görüntü alınamadı. Ekranı uyandırmayı dene."
+                } else {
+                    blank_since = 0
+                    if (warning.startsWith("Android"))
+                        warning = ""
+                }
+
+                val updated = meter.sample(frame != null && frame !== previous, monitor.streaming, progress.restarts, warning)
+                if (updated != null)
+                    metrics = updated
+                show(frame, progress.description(), progress.completed, false, metrics)
+                val interval = when {
+                    !progress.completed -> 750L
+                    hot || !monitor.streaming -> 250L
+                    frame === previous -> 125L
+                    else -> 65L
+                }
+                next_frame = now + interval
+                withTimeoutOrNull((next_frame - SystemClock.elapsedRealtime()).coerceAtLeast(1L)) { wake.receive() }
             }
-            check(stopping || !currentCoroutineContext().isActive || child.exitValue() == 0)
+            if (stopping && child.isAlive)
+                monitor.request("quit")
+            else if (!child.isAlive)
+                check(child.exitValue() == 0)
         } finally {
-            child.destroy()
-            if (!child.waitFor(3, java.util.concurrent.TimeUnit.SECONDS))
+            if (child.isAlive && !child.waitFor(2, TimeUnit.SECONDS))
+                child.destroy()
+            if (!child.waitFor(3, TimeUnit.SECONDS))
                 child.destroyForcibly()
             process = null
-            frame.delete()
+            File(directory, "frame.ppm").delete()
         }
-    }
-}
-
-class c_frame_reader {
-    private var rgb = ByteArray(0)
-    private var colors = IntArray(0)
-
-    fun read(frame: File): Bitmap = RandomAccessFile(frame, "r").use { input ->
-        require(input.readLine() == "P6")
-        val (width, height) = input.readLine().split(" ").map(String::toInt)
-        require(width in 1..2048 && height in 1..2048 && input.readLine() == "255")
-        val size = width * height
-        if (colors.size != size) {
-            rgb = ByteArray(size * 3)
-            colors = IntArray(size)
-        }
-        input.readFully(rgb)
-        var channel = 0
-        for (index in colors.indices) {
-            val red = rgb[channel++].toInt() and 255
-            val green = rgb[channel++].toInt() and 255
-            val blue = rgb[channel++].toInt() and 255
-            colors[index] = android.graphics.Color.rgb(red, green, blue)
-        }
-        Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888)
     }
 }

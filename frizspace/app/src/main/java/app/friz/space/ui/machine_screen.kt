@@ -5,6 +5,13 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import app.friz.space.vm.metrics_t
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -67,12 +74,18 @@ fun machine_progress(status: String, progress: Int? = null) {
 }
 
 @Composable
-fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Float, Float, Boolean) -> Unit, scan: () -> Unit, stop: () -> Unit, display_boot: (Boolean) -> Unit = {}) {
+fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Float, Float, Boolean) -> Unit, scan: () -> Unit, stop: () -> Unit, display_boot: (Boolean) -> Unit = {},
+    paused: Boolean = false, suspend_guest: (Boolean) -> Unit = {}, restart: () -> Unit = {}, power: () -> Unit = {},
+    metrics: metrics_t = metrics_t(), thermal: Int = 0
+) {
     var expanded by remember { mutableStateOf(false) }
+    var diagnostics by remember { mutableStateOf(false) }
     var details by remember(booted) { mutableStateOf(false) }
     val send by rememberUpdatedState(pointer)
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        if (image == null || (!booted && !details))
+        if (paused)
+            Button(onClick = { suspend_guest(false) }) { Text("Oturuma devam et") }
+        else if (image == null || (!booted && !details))
             machine_progress(status)
         else
             Image(image.asImageBitmap(), "Sanal ekran", Modifier.aspectRatio(image.width.toFloat() / image.height).pointerInput(image.width, image.height) {
@@ -96,17 +109,81 @@ fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Fl
                 }
             })
 
-        Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(12.dp)) {
-            Surface(onClick = { expanded = true }, shape = CircleShape, color = Color(0xdd142739), modifier = Modifier.size(48.dp)) {
-                Image(painterResource(R.drawable.ic_frizspace), "Sanal Android menüsü", Modifier.padding(7.dp).clip(CircleShape))
+        if (metrics.warning.isNotEmpty() && !paused)
+            Surface(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp), shape = MaterialTheme.shapes.medium) {
+                Text(metrics.warning, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.error)
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                if (!booted)
-                    DropdownMenuItem(text = { Text(if (details) "Kuruluma dön" else "Açılış ayrıntıları") },
-                        onClick = { details = !details; display_boot(details); expanded = false })
-                DropdownMenuItem(text = { Text("FrizGuardian · Alan seç") }, enabled = image != null && booted, onClick = { expanded = false; scan() })
-                DropdownMenuItem(text = { Text("Durdur", color = MaterialTheme.colorScheme.error) }, onClick = { expanded = false; stop() })
+
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+            val diameter = 48.dp
+            val density = LocalDensity.current
+            val end = with(density) { (maxWidth - diameter).toPx().coerceAtLeast(0f) }
+            val bottom = with(density) { (maxHeight - diameter).toPx().coerceAtLeast(0f) }
+            var position by remember(end, bottom) { mutableStateOf(Offset(end, 0f)) }
+            Box(Modifier.offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }) {
+                Surface(
+                    onClick = { expanded = true },
+                    shape = CircleShape,
+                    color = Color(0xdd142739),
+                    modifier = Modifier.size(diameter).pointerInput(end, bottom) {
+                        detectDragGestures { change, delta ->
+                            change.consume()
+                            position = Offset((position.x + delta.x).coerceIn(0f, end), (position.y + delta.y).coerceIn(0f, bottom))
+                        }
+                    }
+                ) {
+                    Image(painterResource(R.drawable.ic_frizspace), "Sanal Android menüsü", Modifier.padding(7.dp).clip(CircleShape))
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.width(232.dp)) {
+                    Text("FRIZSPACE    /    ${if (metrics.hardware) "KVM" else "TCG"}", Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                    Text(metrics_summary(metrics), Modifier.padding(start = 16.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider()
+                    if (!booted)
+                        DropdownMenuItem(text = { Text(if (details) "Kuruluma dön" else "Açılış ayrıntıları") }, enabled = !paused,
+                            onClick = { details = !details; display_boot(details); expanded = false })
+                    DropdownMenuItem(text = { Text("FrizGuardian · Alan seç") }, enabled = image != null && booted && !paused, onClick = { expanded = false; scan() })
+                    DropdownMenuItem(text = { Text(if (paused) "Devam et" else "Duraklat") }, onClick = { expanded = false; suspend_guest(!paused) })
+                    DropdownMenuItem(text = { Text("Güç tuşu") }, enabled = !paused, onClick = { expanded = false; power() })
+                    DropdownMenuItem(text = { Text("Tanılama") }, onClick = { expanded = false; diagnostics = true })
+                    DropdownMenuItem(text = { Text("Yeniden başlat") }, onClick = { expanded = false; restart() })
+                    DropdownMenuItem(text = { Text("Durdur", color = MaterialTheme.colorScheme.error) }, onClick = { expanded = false; stop() })
+                }
             }
         }
     }
+
+    if (diagnostics)
+        diagnostic_dialog(metrics, thermal, status) { diagnostics = false }
+}
+
+private fun metrics_summary(metrics: metrics_t): String {
+    val memory = metrics.memory_mib?.let { "$it MiB" } ?: "RAM —"
+    val load = metrics.cpu_percent?.let { "CPU %$it" } ?: "CPU —"
+    return "${metrics.frames} FPS · $load · $memory"
+}
+
+@Composable
+private fun diagnostic_dialog(metrics: metrics_t, thermal: Int, status: String, dismiss: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val report = listOf(
+        "FrizSpace 2.0 · Android ${android.os.Build.VERSION.RELEASE}",
+        status, metrics_summary(metrics),
+        if (metrics.hardware) "KVM" else "TCG",
+        if (metrics.streaming) "Kare aktarımı: bellek" else "Kare aktarımı: geçici dosya",
+        "Zygote yeniden başlatma: ${metrics.restarts}",
+        "Termal seviye: $thermal / 6",
+        metrics.warning
+    ).filter(String::isNotBlank).joinToString("\n")
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text("Oturum raporu") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(report)
+                Text("FPS, alınan farklı kareleri gösterir. CPU birden fazla çekirdekte %100’ü aşabilir. Çizgi, ölçümün alınamadığını belirtir.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = { clipboard.setText(AnnotatedString(report)); dismiss() }) { Text("Raporu kopyala") } },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Kapat") } }
+    )
 }
