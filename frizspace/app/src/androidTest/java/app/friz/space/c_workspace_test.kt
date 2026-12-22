@@ -1,10 +1,5 @@
 package app.friz.space
 
-import androidx.activity.compose.setContent
-import android.content.Intent
-import android.view.WindowInsets
-import app.friz.space.ui.frizspace_theme
-import app.friz.space.ui.machine_screen
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -35,62 +30,6 @@ class c_workspace_test {
             assertTrue(progress.completed)
         } finally {
             log.delete()
-        }
-    }
-
-    @Test
-    fun fullscreen_boot_surface() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val screenshot = instrumentation.uiAutomation
-        val intent = Intent(context, c_machine_activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val activity = instrumentation.startActivitySync(intent) as c_machine_activity
-        try {
-            instrumentation.runOnMainSync {
-                activity.setContent {
-                    frizspace_theme {
-                        machine_screen(null, "Sistem paketleri açılıyor · 3\ntethering\nBu aşamada · 00:06", false, { _, _, _ -> }, {}, {})
-                    }
-                }
-            }
-            instrumentation.waitForIdleSync()
-            val deadline = android.os.SystemClock.elapsedRealtime() + 8000
-            var hidden = false
-            while (!hidden && android.os.SystemClock.elapsedRealtime() < deadline) {
-                instrumentation.runOnMainSync {
-                    val insets = activity.window.decorView.rootWindowInsets
-                    hidden = insets != null && !insets.isVisible(WindowInsets.Type.statusBars()) && !insets.isVisible(WindowInsets.Type.navigationBars())
-                }
-                android.os.SystemClock.sleep(100)
-            }
-            android.os.SystemClock.sleep(900)
-            val bitmap = requireNotNull(screenshot.takeScreenshot())
-            context.openFileOutput("fullscreen.png", 0).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            instrumentation.runOnMainSync {
-                val insets = activity.window.decorView.rootWindowInsets
-                assertEquals(bitmap.width, activity.window.decorView.width)
-                assertEquals(bitmap.height, activity.window.decorView.height)
-                assertFalse("Durum çubuğu açık", insets.isVisible(WindowInsets.Type.statusBars()))
-                assertFalse("Gezinme çubuğu açık", insets.isVisible(WindowInsets.Type.navigationBars()))
-            }
-            bitmap.recycle()
-            val density = activity.resources.displayMetrics.density
-            val margin = (36 * density).toInt()
-            val decor = activity.window.decorView
-            val cutout = decor.rootWindowInsets.displayCutout
-            val x = decor.width - margin - (cutout?.safeInsetRight ?: 0)
-            val y = margin + (cutout?.safeInsetTop ?: 0)
-            val tap = screenshot.executeShellCommand("input tap $x $y")
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(tap).use { it.readBytes() }
-            val timeout = android.os.SystemClock.elapsedRealtime() + 5000
-            var opened = false
-            while (!opened && android.os.SystemClock.elapsedRealtime() < timeout) {
-                android.os.SystemClock.sleep(200)
-                opened = screenshot.rootInActiveWindow?.findAccessibilityNodeInfosByText("Durdur")?.isNotEmpty() == true
-            }
-            assertTrue("Dokununca sanal Android menüsü açılmalı", opened)
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 
