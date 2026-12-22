@@ -26,7 +26,10 @@ class c_workspace_manager(private val context: Context) {
             if (!owned)
                 return workspace_t(workspace_mode.unavailable)
 
-            return workspace_t(workspace_mode.managed, applications(), apk_importer.guardian_installed(), apk_importer.guardian_pending())
+            val guardian_version = apk_importer.guardian_version()
+            val update_available = guardian_version != null && guardian_version < apk_importer.bundle_version()
+
+            return workspace_t(workspace_mode.managed, applications(), guardian_version != null, apk_importer.guardian_pending(), update_available)
         }
 
         if (!cross_profile_apps?.targetUserProfiles.isNullOrEmpty())

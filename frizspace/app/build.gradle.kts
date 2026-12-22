@@ -60,7 +60,7 @@ androidComponents {
 }
 
 val bundle_guardian_debug by tasks.registering(Sync::class) {
-    dependsOn(gradle.includedBuild("FrizGuardian").task(":app:assembleDebug"))
+    dependsOn(gradle.includedBuild("frizguardian").task(":app:assembleDebug"))
     from(rootProject.layout.projectDirectory.file("../frizguardian/app/build/outputs/apk/debug/app-debug.apk"))
     rename { "frizguardian.apk" }
     into(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))

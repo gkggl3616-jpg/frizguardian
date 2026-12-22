@@ -24,29 +24,41 @@ class c_apk_importer(private val context: Context) {
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null))
 
     @Suppress("DEPRECATION")
-    fun guardian_installed(): Boolean {
+    fun guardian_version(): Long? {
         val guardian_package = c_import_registry.guardian_package
 
         return try {
-            package_manager.getPackageInfo(guardian_package, 0)
-            package_manager.checkSignatures(context.packageName, guardian_package) == PackageManager.SIGNATURE_MATCH
+            val guardian_info = package_manager.getPackageInfo(guardian_package, 0)
+
+            if (package_manager.checkSignatures(context.packageName, guardian_package) == PackageManager.SIGNATURE_MATCH)
+                guardian_info.longVersionCode
+            else
+                null
         } catch (exception: PackageManager.NameNotFoundException) {
-            false
+            null
         }
     }
+
+    @Suppress("DEPRECATION")
+    fun bundle_version(): Long =
+        package_manager.getPackageInfo(context.packageName, 0).longVersionCode
 
     fun guardian_pending(): Boolean =
         package_installer.mySessions.any { it.appPackageName == c_import_registry.guardian_package }
 
     fun guardian_launch_intent(): Intent? =
-        if (guardian_installed()) package_manager.getLaunchIntentForPackage(c_import_registry.guardian_package) else null
+        if (guardian_version() != null) package_manager.getLaunchIntentForPackage(c_import_registry.guardian_package) else null
 
     fun install_guardian() {
         check(owned_profile())
-        registry.mark_guardian_attempt()
+        val version = bundle_version()
+        val installed_version = guardian_version()
 
-        if (!guardian_installed())
-            context.assets.open("frizguardian.apk").use { install(it, bundled = true) }
+        if (installed_version != null && installed_version >= version)
+            return
+
+        registry.mark_guardian_attempt(version)
+        context.assets.open("frizguardian.apk").use { install(it, bundled = true) }
     }
 
     fun import_apk(package_uri: Uri) {
@@ -69,7 +81,7 @@ class c_apk_importer(private val context: Context) {
             val imported_package = package_info.packageName
 
             if (bundled) {
-                require(imported_package == c_import_registry.guardian_package)
+                require(imported_package == c_import_registry.guardian_package && package_info.longVersionCode == bundle_version())
 
                 val owner_signatures = package_manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
                     .signingInfo?.apkContentsSigners?.toSet()

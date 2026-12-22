@@ -32,6 +32,7 @@
     <string name="isolation_notice">Profil yalıtımı root erişimi vermez.</string>
     <string name="guardian_open">FrizGuardian’ı aç</string>
     <string name="guardian_install">FrizGuardian’ı kur</string>
+    <string name="guardian_update">FrizGuardian’ı güncelle</string>
     <string name="guardian_installing">FrizGuardian kuruluyor</string>
     <string name="guardian_install_error">Birlikte paketlenen FrizGuardian APK’sı kurulamadı. Yeniden dene.</string>
     <string name="guardian_install_complete">FrizGuardian kuruldu.</string>

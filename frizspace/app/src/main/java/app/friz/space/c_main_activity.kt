@@ -70,7 +70,7 @@ class c_main_activity : ComponentActivity() {
             try {
                 workspace = withContext(Dispatchers.IO) { workspace_manager.snapshot() }
 
-                if (workspace.mode == workspace_mode.managed && !workspace.guardian_installed && !workspace.guardian_pending && !registry.guardian_attempted())
+                if (workspace.mode == workspace_mode.managed && (!workspace.guardian_installed || workspace.guardian_update_available) && !workspace.guardian_pending && !registry.guardian_attempted(apk_importer.bundle_version()))
                     install_guardian()
             } catch (exception: CancellationException) {
                 throw exception
@@ -119,7 +119,7 @@ class c_main_activity : ComponentActivity() {
     }
 
     private fun install_guardian() {
-        if (workspace.guardian_installed || workspace.guardian_pending)
+        if ((workspace.guardian_installed && !workspace.guardian_update_available) || workspace.guardian_pending)
             return
 
         run_installation(R.string.guardian_install_error) { apk_importer.install_guardian() }
@@ -129,7 +129,7 @@ class c_main_activity : ComponentActivity() {
         if (workspace.mode != workspace_mode.managed)
             return
 
-        if (!workspace.guardian_installed) {
+        if (!workspace.guardian_installed || workspace.guardian_update_available) {
             install_guardian()
             return
         }

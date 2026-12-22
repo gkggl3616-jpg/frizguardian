@@ -188,8 +188,9 @@ private fun application_list(
 
                         Button(onClick = open_guardian, enabled = !installing && !workspace.guardian_pending, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(when {
-                                workspace.guardian_installed -> R.string.guardian_open
                                 workspace.guardian_pending -> R.string.guardian_installing
+                                workspace.guardian_update_available -> R.string.guardian_update
+                                workspace.guardian_installed -> R.string.guardian_open
                                 else -> R.string.guardian_install
                             }))
                         }

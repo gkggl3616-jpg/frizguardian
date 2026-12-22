@@ -79,11 +79,11 @@ class c_import_registry(private val context: Context) {
         }
     }
 
-    fun guardian_attempted(): Boolean =
-        preferences.getBoolean("guardian_attempted", false)
+    fun guardian_attempted(version: Long): Boolean =
+        preferences.getLong("guardian_attempted_version", -1L) == version
 
-    fun mark_guardian_attempt() {
-        preferences.edit().putBoolean("guardian_attempted", true).apply()
+    fun mark_guardian_attempt(version: Long) {
+        preferences.edit().putLong("guardian_attempted_version", version).apply()
     }
 
     companion object {
