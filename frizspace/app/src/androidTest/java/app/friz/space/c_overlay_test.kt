@@ -64,17 +64,46 @@ class c_overlay_test {
         compose.onNodeWithContentDescription("Sanal ekranda alan seç").performTouchInput {
             swipe(Offset(width * 0.08f, height * 0.083f), Offset(width * 0.914f, height * 0.23f), 500)
         }
-        compose.onNode(hasSetTextAction()).performTextInput("91")
-        compose.activity.runOnUiThread { activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime()) }
+        compose.onNodeWithContentDescription("Tuş 9").performClick()
+        compose.onNodeWithContentDescription("Tuş 1").performClick()
+        compose.onNodeWithText("91").assertIsDisplayed()
         capture("search.png")
-        compose.onNodeWithText("Ara").performScrollTo().performClick()
-        compose.waitUntil(30000) { compose.onAllNodesWithText("Kaydet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Otomatik").performClick()
+        compose.onNodeWithContentDescription("DWORD hakkında bilgi").performClick()
+        compose.onNodeWithText("DWORD").assertExists()
+        compose.onNodeWithText("Kapat").performClick()
+        compose.onNodeWithText("DWORD", substring = true).performClick()
+        compose.onNodeWithText("Ara").performClick()
+        compose.waitUntil(30000) { compose.onAllNodesWithContentDescription("Seç 91").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Seç 91").performClick()
         capture("matches.png")
         compose.onNodeWithText("Kaydet").performClick()
-        compose.onNodeWithText("Küçült").performClick()
+        compose.onNodeWithContentDescription("Küçült").performClick()
         toggle.performClick()
         compose.onNodeWithText("Kayıt · 1").performClick()
-        compose.onNodeWithText("Kaldır").assertExists()
-        compose.runOnIdle { assertTrue(session.saved.single().contains("91")) }
+        compose.onNodeWithContentDescription("Kaydı kaldır 91").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("91", session.saved.single().value) }
+    }
+
+    @Test
+    fun practice_bulk_save_and_details() {
+        val activity = compose.activity
+        compose.runOnUiThread {
+            activity.setContentView(ComposeView(activity).apply {
+                setContent { frizspace_theme { guardian_practice({}, {}) } }
+            })
+        }
+        compose.waitUntil(30000) { compose.onAllNodesWithContentDescription("Seç 91").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Tümünü seç veya bırak").performClick()
+        compose.onNodeWithText("seçili", substring = true).assertIsDisplayed()
+        capture("bulk.png")
+        compose.onNodeWithText("Kaydet").performClick()
+        compose.onNodeWithText("Kayıt ·", substring = true).performClick()
+        compose.onNodeWithText("91").performClick()
+        compose.onNodeWithText("Uyumlu sayı biçimleri", substring = true).assertExists()
+        compose.onNodeWithText("Kapat").performClick()
+        compose.onNodeWithContentDescription("Tümünü seç veya bırak").performClick()
+        compose.onNodeWithText("Kaldır").performClick()
+        compose.onNodeWithText("Kayıt · 0").assertExists()
     }
 }

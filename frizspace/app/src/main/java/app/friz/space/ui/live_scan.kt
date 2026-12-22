@@ -5,8 +5,6 @@ import android.graphics.Rect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,48 +19,37 @@ import androidx.compose.ui.unit.dp
 import app.friz.guardian.ocr.c_screen_ocr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
-import app.friz.space.R
-import app.friz.guardian.ocr.ocr_result_t
 import kotlinx.coroutines.*
-import kotlin.math.roundToInt
-
-class c_scan_session {
-    var region by mutableStateOf<Rect?>(null)
-    var target by mutableStateOf("")
-    var threshold by mutableIntStateOf(90)
-    val saved = mutableStateListOf<String>()
-}
 
 @Composable
-fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
+fun live_scan(image: Bitmap, session: c_scan_session, files: (() -> Unit)? = null, close: () -> Unit) {
     val latest by rememberUpdatedState(image)
+    val practice = files != null
     var area by remember(image.width, image.height) {
         mutableStateOf(session.region?.takeIf { it.right <= image.width && it.bottom <= image.height })
     }
     var preview by remember(image.width, image.height) { mutableStateOf<Rect?>(null) }
-    var selecting by remember { mutableStateOf(area == null) }
-    var help by remember { mutableStateOf(false) }
-    var tab by remember { mutableIntStateOf(0) }
-    var result by remember(area) { mutableStateOf<ocr_result_t?>(null) }
+    var selecting by remember(image.width, image.height) { mutableStateOf(area == null) }
+    var searching by remember { mutableStateOf(false) }
+    var saved_tab by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+    var readings by remember(area) { mutableStateOf<List<reading_t>?>(null) }
     var failed by remember(area) { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
 
     BackHandler {
-        if (selecting && area != null)
-            selecting = false
-        else
-            close()
+        when {
+            selecting && area != null -> selecting = false
+            searching -> searching = false
+            saved_tab -> saved_tab = false
+            else -> close()
+        }
     }
 
-    LaunchedEffect(area, image.width, image.height, selecting, tab) {
-        if (selecting || tab == 2)
+    LaunchedEffect(area, image.width, image.height, selecting, saved_tab, paused) {
+        if (selecting || saved_tab || paused)
             return@LaunchedEffect
         val selection = area ?: return@LaunchedEffect
         val reader = c_screen_ocr()
@@ -71,14 +58,16 @@ fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
             val frame = latest
             if (frame !== previous) {
                 try {
-                    result = withContext(Dispatchers.Default) { reader.read(frame, selection) }
+                    readings = withContext(Dispatchers.Default) { c_live_results.readings(reader.read(frame, selection)) }
                     failed = false
                     previous = frame
+                    if (practice)
+                        break
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
                     failed = true
-                    result = null
+                    readings = null
                 }
             }
             delay(1000)
@@ -106,7 +95,9 @@ fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
                             area = it
                             session.region = it
                             selecting = false
-                            tab = 0
+                            saved_tab = false
+                            paused = false
+                            searching = true
                         }
                         preview = null
                     }
@@ -131,80 +122,25 @@ fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
             return@Box
         }
 
-        val alignment = if ((area?.centerY() ?: 0) < image.height / 2) Alignment.BottomCenter else Alignment.TopCenter
-        val matches = remember(result, session.target, session.threshold) {
-            result?.let { c_live_results.matches(it, session.target, session.threshold) }.orEmpty()
+        val bounds = area ?: return@Box
+        val matches = remember(readings, session.search) { readings.orEmpty().filter(session.search::accepts) }
+        val status = when {
+            paused && readings == null -> "Okuma duraklatıldı"
+            failed -> "Okunamadı. Yeniden deneniyor…"
+            readings == null -> "Bölge okunuyor…"
+            readings.isNullOrEmpty() -> "Bölgede sayı bulunamadı"
+            else -> "Filtreye uyan değer yok"
         }
-        Surface(
-            modifier = Modifier.align(alignment).safeDrawingPadding().imePadding().padding(10.dp).widthIn(max = 530.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.large, color = Color(0xf5111b29), contentColor = Color(0xffedf5ff), shadowElevation = 12.dp
-        ) {
-            Column(Modifier.heightIn(max = 422.dp).verticalScroll(rememberScrollState())) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.ic_frizguardian), null, Modifier.size(30.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("FrizGuardian", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { help = true }, modifier = Modifier.width(44.dp)) { Text("?") }
-                    TextButton(onClick = close) { Text("Küçült") }
+        guardian_window(bounds, bounds.centerY() < image.height / 2, searching, paused, practice,
+            select = { selecting = true }, pause = { paused = !paused }, close = close, files = files) {
+            if (searching)
+                guardian_search(session, session.search, { searching = false }) {
+                    session.apply_search(it)
+                    saved_tab = false
+                    searching = false
                 }
-                Row(Modifier.fillMaxWidth().background(Color(0xff192638))) {
-                    val titles = listOf("Arama", "Sonuç · ${matches.size}", "Kayıt · ${session.saved.size}")
-                    for ((index, title) in titles.withIndex())
-                        Column(Modifier.weight(1f).clickable { tab = index }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(title, Modifier.padding(vertical = 12.dp), fontSize = 14.sp, color = if (tab == index) accent else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.fillMaxWidth().height(2.dp).background(if (tab == index) accent else Color.Transparent))
-                        }
-                }
-
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (tab == 0) {
-                        OutlinedTextField(
-                            session.target, { if (it.length <= 32 && it.all { char -> char.isDigit() || char in "+-.,−" }) session.target = it }, Modifier.fillMaxWidth(),
-                            singleLine = true, label = { Text("Tam değer") }, placeholder = { Text("Boş bırakırsan tüm sayılar") },
-                            trailingIcon = {
-                                if (session.target.isNotEmpty())
-                                    TextButton(onClick = { session.target = "" }) { Text("Sil") }
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                        )
-                        Text("En düşük okuma uyumu    %${session.threshold}", color = accent, fontSize = 14.sp)
-                        Slider(session.threshold.toFloat(), { session.threshold = it.roundToInt() }, valueRange = 0f..100f)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = { selecting = true }, modifier = Modifier.weight(1f)) { Text("Alan seç") }
-                            Button(onClick = { tab = 1 }, modifier = Modifier.weight(1f)) { Text("Ara") }
-                        }
-                    } else {
-                        val saved = tab == 2
-                        val rows = if (saved) session.saved else matches
-                        val caption = when {
-                            saved -> "Bu oturumda kaydedilen okumalar"
-                            failed -> "Okuma başarısız. Yeniden deneniyor."
-                            result == null -> "Bölge okunuyor…"
-                            rows.isEmpty() -> "Eşleşme yok. Alanı veya eşiği değiştir."
-                            else -> "Canlı okuma   ·   Yüksek uyumdan düşüğe"
-                        }
-                        Text(caption, color = accent, fontSize = 14.sp)
-                        for (entry in rows) {
-                            HorizontalDivider()
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(entry, Modifier.weight(1f), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                val exists = entry in session.saved
-                                TextButton(onClick = { if (exists) session.saved.remove(entry) else session.saved.add(entry) }) {
-                                    Text(if (exists) "Kaldır" else "Kaydet")
-                                }
-                            }
-                        }
-                        TextButton(onClick = { tab = 0 }) { Text("Aramaya dön") }
-                    }
-                }
-            }
+            else
+                guardian_results(session, matches, saved_tab, status, { saved_tab = it }) { searching = true }
         }
     }
-    if (help)
-        AlertDialog(
-            onDismissRequest = { help = false },
-            title = { Text("Ekrandaki değeri bul") },
-            text = { Text("Sayı ve yanındaki etiketi seç. Örneğin 91 yazarak yalnızca 91’i bulabilirsin. Eşik üç görüntü okumasının uyumudur. %100, üçünün de aynı sonucu verdiğini söyler. Doğruluk garantisi vermez. ≈ kısaltılmış sayıları gösterir. Kayıtlar oturum kapanınca silinir.") },
-            confirmButton = { TextButton(onClick = { help = false }) { Text("Anladım") } }
-        )
 }

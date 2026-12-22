@@ -83,11 +83,11 @@ jobs:
           cp frizspace/app/build/outputs/apk/release/app-release-unsigned.apk dist/mobile-unsigned.apk
           unzip -p frizspace/app/build/outputs/apk/debug/app-debug.apk lib/arm64-v8a/libfrizqemu.so | cmp - frizspace/app/src/main/jniLibs/arm64-v8a/libfrizqemu.so
           cp frizspace/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/workspace-tests.apk
-          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-2.0.0-rc1.apk
-          unzip -p dist/FrizSpace-2.0.0-rc1.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
+          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-2.0.0-rc2.apk
+          unzip -p dist/FrizSpace-2.0.0-rc2.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
           cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.5.0.apk
           apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$apksigner" verify --print-certs dist/FrizSpace-2.0.0-rc1.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
+          "$apksigner" verify --print-certs dist/FrizSpace-2.0.0-rc2.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
           "$apksigner" verify --print-certs dist/FrizGuardian-0.5.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
           cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
 
@@ -120,7 +120,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FrizSpace-2.0.0-rc1-arm64
+          name: FrizSpace-2.0.0-rc2-arm64
           path: dist/*.apk
           if-no-files-found: error
 
@@ -141,7 +141,7 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: FrizSpace-2.0.0-rc1-arm64
+          name: FrizSpace-2.0.0-rc2-arm64
           path: dist
 
       - name: Enable emulator KVM
@@ -175,7 +175,7 @@ jobs:
             sleep 2
             adb shell pidof app.friz.space.mobile || (adb logcat -b crash -d && adb shell dumpsys activity activities | grep -i friz && exit 1)
             adb uninstall app.friz.space.mobile
-            adb install -r dist/FrizSpace-2.0.0-rc1.apk
+            adb install -r dist/FrizSpace-2.0.0-rc2.apk
             adb install -r -t dist/workspace-tests.apk
             adb install-multiple -r -t dist/loader.apk dist/split.apk
             adb shell am start -W -n app.friz.loader/.c_loader_activity
@@ -194,16 +194,17 @@ jobs:
             adb exec-out run-as app.friz.space.mobile cat files/report.png > screenshots/12-FrizSpace-report.png
             adb exec-out run-as app.friz.space.mobile cat files/search.png > screenshots/14-FrizGuardian-search.png
             adb exec-out run-as app.friz.space.mobile cat files/matches.png > screenshots/15-FrizGuardian-matches.png
+            adb exec-out run-as app.friz.space.mobile cat files/bulk.png > screenshots/17-FrizGuardian-bulk.png
             adb shell am force-stop app.friz.space.mobile
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             python3 frizspace/tools/screens.py
             adb shell pidof app.friz.space.mobile
-            grep -F 'OK (20 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (22 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: FrizSpace-2.0.0-rc1-screenshots-${{ matrix.api }}
+          name: FrizSpace-2.0.0-rc2-screenshots-${{ matrix.api }}
           path: screenshots/*.png
           if-no-files-found: warn
 
@@ -216,7 +217,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: FrizSpace-2.0.0-rc1-arm64
+          name: FrizSpace-2.0.0-rc2-arm64
           path: dist
       - name: Pack the verified offline system
         run: |
@@ -228,7 +229,7 @@ jobs:
           sha256sum mobile-offline-unsigned.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: FrizSpace-2.0.0-rc1-offline
+          name: FrizSpace-2.0.0-rc2-offline
           path: mobile-offline-unsigned.apk
           retention-days: 2
           compression-level: 0

@@ -16,6 +16,7 @@ import app.friz.space.packages.c_guest_package_store
 import app.friz.space.packages.guest_package_t
 import app.friz.space.packages.installed_package_t
 import app.friz.space.ui.frizspace_theme
+import app.friz.space.ui.guardian_practice
 import app.friz.space.ui.intro_screen
 import app.friz.space.ui.workspace_screen
 import app.friz.space.vm.c_vm_probe
@@ -53,14 +54,17 @@ class c_main_activity : ComponentActivity() {
         setContent {
             frizspace_theme {
                 var intro by rememberSaveable { mutableStateOf(first) }
+                var guardian by rememberSaveable { mutableStateOf(false) }
 
                 BackHandler(enabled = intro) { intro = false }
 
                 if (intro) {
                     intro_screen { intro = false }
+                } else if (guardian) {
+                    guardian_practice(::open_guardian_files) { guardian = false }
                 } else {
                     workspace_screen(packages, guardian_bundled, probe, installed, busy, message, ::choose_apk, ::load_installed,
-                        ::import_installed, ::remove_package, ::inspect_device, ::open_guardian) {
+                        ::import_installed, ::remove_package, ::inspect_device, { if (!busy) guardian = true }) {
                         message = null
                     }
                 }
@@ -158,7 +162,7 @@ class c_main_activity : ComponentActivity() {
         }
     }
 
-    private fun open_guardian() {
+    private fun open_guardian_files() {
         if (!busy)
             startActivity(Intent(this, c_guardian_activity::class.java))
     }

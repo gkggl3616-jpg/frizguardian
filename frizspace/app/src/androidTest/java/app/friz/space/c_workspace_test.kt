@@ -10,6 +10,7 @@ import app.friz.guardian.ocr.c_screen_ocr
 import app.friz.guardian.scanner.c_native_scanner
 import app.friz.guardian.scanner.value_type
 import app.friz.space.packages.c_guest_package_store
+import app.friz.space.ui.*
 import app.friz.space.vm.machine_profile_t
 import app.friz.space.vm.vm_probe_t
 import kotlinx.coroutines.runBlocking
@@ -55,10 +56,37 @@ class c_workspace_test {
     fun live_filter() {
         val readings = listOf("Coins 91\nXP 191", "Coins 91\nXP 191", "Coins 91")
         val result = app.friz.guardian.ocr.ocr_result_t(readings, app.friz.guardian.ocr.c_numeric_text.candidates(readings), 3)
-        val filter = app.friz.space.ui.c_live_results
-        assertEquals(listOf("Altın · 91 · %100"), filter.matches(result, "91", 90))
-        assertTrue(filter.matches(result, "191", 90).isEmpty())
-        assertEquals("Deneyim · 191 · %66", filter.matches(result, "", 60).last())
+        val rows = c_live_results.readings(result)
+        val exact = search_t("91")
+        assertEquals("Altın", rows.single(exact::accepts).label)
+        assertFalse(rows.any(exact.copy(input = "191")::accepts))
+        assertEquals("Deneyim", rows.single(exact.copy(comparison = comparison_t.greater, threshold = 60)::accepts).label)
+        assertEquals(66, rows.last().percent)
+    }
+
+    @Test
+    fun keypad_filters_and_history() {
+        val session = c_scan_session()
+        val decimal = search_t().press("±").press("9").press(",").press(",").press("5")
+        assertEquals("-9,5", decimal.input)
+        assertEquals("9,", decimal.press("Sil").press("±").input)
+        assertEquals("", decimal.press("C").input)
+        val item = reading_t("Can", "-9.5", false, 3, "HP -9.5")
+        assertTrue(decimal.accepts(item))
+        assertFalse(decimal.copy(type = value_type.dword).accepts(item))
+        assertTrue(decimal.copy(type = value_type.float).accepts(item))
+        assertFalse(decimal.accepts(item.copy(approximate = true)))
+        assertTrue(search_t("9", comparison_t.smaller).accepts(item))
+        assertFalse(search_t("9", comparison_t.at_least).accepts(item))
+        assertTrue(decimal.copy(comparison = comparison_t.at_most).accepts(item))
+        assertFalse(decimal.copy(comparison = comparison_t.different).accepts(item))
+        assertFalse(search_t("-").valid)
+        repeat(12) { session.apply_search(search_t(it.toString())) }
+        session.apply_search(search_t("8"))
+        assertEquals(10, session.history.size)
+        assertEquals("8", session.history.first().input)
+        session.save(listOf(item, item.copy(agreement = 2)))
+        assertEquals(1, session.saved.size)
     }
 
     @Test
