@@ -15,8 +15,8 @@ android {
         applicationId = "app.friz.space"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -63,6 +63,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":guardian"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
     implementation("androidx.compose.ui:ui:1.8.2")

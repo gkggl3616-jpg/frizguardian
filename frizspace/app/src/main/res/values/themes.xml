@@ -2,6 +2,7 @@
 <resources>
     <style name="Theme.FrizSpace" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#090E17</item>
+        <item name="android:windowSplashScreenBackground">#070B14</item>
         <item name="android:colorAccent">#6CE5D4</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>

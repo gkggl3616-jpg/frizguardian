@@ -49,4 +49,8 @@
     <string name="kvm_unavailable">Bu uygulamaya erişim sağlanmıyor</string>
     <string name="kvm_unknown">Doğrulanamadı</string>
     <string name="kvm_description">Bu kontrol uygulamanın KVM aygıtına erişebilmesini ölçer. Başarılı olması tek başına Android misafir sisteminin çalışacağını garanti etmez.</string>
+    <string name="diagnostics_title">Dosyada değer ara</string>
+    <string name="diagnostics_description">Eklediğin uygulamadan dışa aktardığın ikili dosyayı seç. Yalnızca seçtiğin dosya okunur. Dosya boyutu en fazla 256 KiB olabilir.</string>
+    <string name="read_snapshot">Veri dosyası seç</string>
+    <string name="snapshot_unavailable">Dosya okunamadı. Boş olmayan, en fazla 256 KiB bir dosya seç.</string>
 </resources>

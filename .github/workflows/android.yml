@@ -60,17 +60,17 @@ jobs:
       - name: Verify bundled APK
         run: |
           mkdir -p dist
-          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.3.0.apk
-          unzip -p dist/FrizSpace-0.3.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.3.0.apk
-          cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.3.0.apk
+          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.4.0.apk
+          unzip -p dist/FrizSpace-0.4.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.4.0.apk
+          cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.4.0.apk
           apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$apksigner" verify --print-certs dist/FrizSpace-0.3.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
-          "$apksigner" verify --print-certs dist/FrizGuardian-0.3.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
+          "$apksigner" verify --print-certs dist/FrizSpace-0.4.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
+          "$apksigner" verify --print-certs dist/FrizGuardian-0.4.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
           cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FrizSpace-0.3.0-arm64
+          name: FrizSpace-0.4.0-arm64
           path: dist/*.apk
           if-no-files-found: error
 
@@ -87,7 +87,7 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: FrizSpace-0.3.0-arm64
+          name: FrizSpace-0.4.0-arm64
           path: dist
 
       - name: Enable emulator KVM
@@ -113,9 +113,9 @@ jobs:
             adb shell settings put global window_animation_scale 1
             adb shell settings put global transition_animation_scale 1
             adb shell settings put global animator_duration_scale 1
-            adb install -r dist/FrizSpace-0.3.0.apk
+            adb install -r dist/FrizSpace-0.4.0.apk
             adb shell am start -W -n app.friz.space/.c_main_activity
-            sleep 1
+            sleep 2.2
             adb exec-out screencap -p > screenshots/01-FrizSpace-intro.png
             sleep 4
             adb exec-out screencap -p > screenshots/02-FrizSpace-home.png
@@ -128,7 +128,7 @@ jobs:
             adb shell uiautomator dump /sdcard/frizspace-ui.xml >/dev/null
             adb pull /sdcard/frizspace-ui.xml "$RUNNER_TEMP/frizspace-ui.xml" >/dev/null
             python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'Telefondaki uygulamalar'
-            sleep 2
+            sleep 4
             adb exec-out screencap -p > screenshots/04-FrizSpace-installed.png
             adb shell uiautomator dump /sdcard/frizspace-ui.xml >/dev/null
             adb pull /sdcard/frizspace-ui.xml "$RUNNER_TEMP/frizspace-ui.xml" >/dev/null
@@ -137,7 +137,7 @@ jobs:
             sleep 1
             adb shell uiautomator dump /sdcard/frizspace-ui.xml >/dev/null
             adb pull /sdcard/frizspace-ui.xml "$RUNNER_TEMP/frizspace-ui.xml" >/dev/null
-            python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'com.android.settings'
+            python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'Ekle: com.android.settings'
             sleep 4
             adb exec-out screencap -p > screenshots/05-FrizSpace-queued.png
             adb shell uiautomator dump /sdcard/frizspace-check.xml >/dev/null
@@ -148,11 +148,28 @@ jobs:
             python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'Cihaz kontrolü'
             sleep 1
             adb exec-out screencap -p > screenshots/06-FrizSpace-device.png
+            adb shell input keyevent KEYCODE_BACK
+            sleep 1
+            adb shell uiautomator dump /sdcard/frizspace-ui.xml >/dev/null
+            adb pull /sdcard/frizspace-ui.xml "$RUNNER_TEMP/frizspace-ui.xml" >/dev/null
+            python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'FrizGuardian'
+            sleep 2
+            adb exec-out screencap -p > screenshots/07-catalog.png
+            adb shell uiautomator dump /sdcard/frizspace-ui.xml >/dev/null
+            adb pull /sdcard/frizspace-ui.xml "$RUNNER_TEMP/frizspace-ui.xml" >/dev/null
+            python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'com.android.settings'
+            sleep 2
+            adb exec-out screencap -p > screenshots/08-scan.png
+            adb shell uiautomator dump /sdcard/frizspace-ui.xml >/dev/null
+            adb pull /sdcard/frizspace-ui.xml "$RUNNER_TEMP/frizspace-ui.xml" >/dev/null
+            python3 -c 'import sys, re, subprocess, xml.etree.ElementTree as ET; nodes=ET.parse(sys.argv[1]).iter("node"); node=next((n for n in nodes if sys.argv[2] in (n.get("text"),n.get("content-desc"))),None); assert node is not None, sys.argv[2]; a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds"))); subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)' "$RUNNER_TEMP/frizspace-ui.xml" 'BYTE hakkında bilgi'
+            sleep 2
+            adb exec-out screencap -p > screenshots/09-help.png
             adb shell pidof app.friz.space
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: FrizSpace-0.3.0-screenshots
+          name: FrizSpace-0.4.0-screenshots
           path: screenshots/*.png
           if-no-files-found: warn

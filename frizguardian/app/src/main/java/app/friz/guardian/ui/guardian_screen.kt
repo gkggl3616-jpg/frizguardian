@@ -44,7 +44,7 @@ fun frizguardian_screen(
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Image(painterResource(R.drawable.ic_frizguardian), contentDescription = null, modifier = Modifier.size(44.dp))
-                Text(stringResource(R.string.app_name), modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.guardian_title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
                 TextButton(onClick = if (selected == null) refresh else clear_selection) {
                     Text(stringResource(if (selected == null) R.string.refresh else R.string.back))

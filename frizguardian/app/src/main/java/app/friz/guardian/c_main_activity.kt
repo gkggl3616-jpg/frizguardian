@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
@@ -37,7 +38,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-class c_main_activity : ComponentActivity() {
+open class c_main_activity : ComponentActivity() {
+    protected open fun local_applications(): List<application_t>? = null
+
     private val catalog by lazy { c_catalog(this) }
     private val screen_ocr = c_screen_ocr()
 
@@ -60,6 +63,11 @@ class c_main_activity : ComponentActivity() {
     private var analysis_job: Job? = null
     private var screen_job: Job? = null
 
+    private val select_snapshot = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && authorized == true && selected != null)
+            load_snapshot(uri)
+    }
+
     private val select_image = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null && authorized == true && selected != null)
             load_image(uri)
@@ -72,6 +80,13 @@ class c_main_activity : ComponentActivity() {
         setContent {
             frizguardian_theme {
                 val image = screenshot
+                BackHandler(enabled = selected != null) {
+                    if (image != null)
+                        clear_image()
+                    else
+                        clear_selection()
+                }
+
 
                 if (authorized == true && selected != null && image != null) {
                     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -105,6 +120,10 @@ class c_main_activity : ComponentActivity() {
         refresh_job = lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
+                    val local = local_applications()
+                    if (local != null)
+                        return@withContext true to local
+
                     val permitted = catalog.authorized()
                     permitted to if (permitted) catalog.applications() else emptyList()
                 }
@@ -151,6 +170,18 @@ class c_main_activity : ComponentActivity() {
     }
 
     private fun read_snapshot() {
+        if (selected == null || authorized != true || reading)
+            return
+
+        if (packageName == "app.friz.space") {
+            select_snapshot.launch(arrayOf("*/*"))
+            return
+        }
+
+        load_snapshot(null)
+    }
+
+    private fun load_snapshot(uri: Uri?) {
         val application = selected ?: return
         if (authorized != true || reading)
             return
@@ -162,13 +193,35 @@ class c_main_activity : ComponentActivity() {
 
         analysis_job = lifecycleScope.launch {
             try {
-                snapshot = withContext(Dispatchers.IO) { catalog.snapshot(application.package_name) }
+                snapshot = withContext(Dispatchers.IO) {
+                    if (uri == null)
+                        return@withContext catalog.snapshot(application.package_name)
+
+                    if (uri.scheme != "content" || local_applications()?.contains(application) != true)
+                        return@withContext null
+
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        val limit = app.friz.guardian.sdk.diagnostics_t.max_snapshot_bytes
+                        val buffer = ByteArray(limit + 1)
+                        var count = 0
+
+                        while (count < buffer.size) {
+                            val size = stream.read(buffer, count, buffer.size - count)
+                            if (size <= 0)
+                                break
+
+                            count += size
+                        }
+
+                        if (count in 1..limit) buffer.copyOf(count) else null
+                    }
+                }
 
                 if (snapshot == null)
                     message = getString(R.string.snapshot_unavailable)
             } catch (exception: CancellationException) {
                 throw exception
-            } catch (exception: RuntimeException) {
+            } catch (exception: Exception) {
                 message = getString(R.string.snapshot_unavailable)
             } finally {
                 reading = false

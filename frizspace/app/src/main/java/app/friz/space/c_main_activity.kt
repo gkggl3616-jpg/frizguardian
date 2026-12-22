@@ -1,5 +1,6 @@
 package app.friz.space
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -53,7 +54,7 @@ class c_main_activity : ComponentActivity() {
                     intro_screen { intro = false }
                 } else {
                     workspace_screen(packages, guardian_bundled, probe, installed, busy, message, ::choose_apk, ::load_installed,
-                        ::import_installed, ::remove_package, ::inspect_device) {
+                        ::import_installed, ::remove_package, ::inspect_device, ::open_guardian) {
                         message = null
                     }
                 }
@@ -147,6 +148,11 @@ class c_main_activity : ComponentActivity() {
                 busy = false
             }
         }
+    }
+
+    private fun open_guardian() {
+        if (!busy)
+            startActivity(Intent(this, c_guardian_activity::class.java))
     }
 
     private fun inspect_device() {

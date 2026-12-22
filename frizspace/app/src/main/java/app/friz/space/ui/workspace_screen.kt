@@ -51,12 +51,12 @@ fun workspace_screen(
     add_installed: (String) -> Unit,
     remove_package: (String) -> Unit,
     inspect_device: () -> Unit,
+    open_guardian: () -> Unit,
     clear_message: () -> Unit
 ) {
     val snackbar = remember { SnackbarHostState() }
     var add_sheet by rememberSaveable { mutableStateOf(false) }
     var installed_sheet by rememberSaveable { mutableStateOf(false) }
-    var guardian_dialog by remember { mutableStateOf(false) }
     var check_dialog by remember { mutableStateOf(false) }
     var selected_package by remember { mutableStateOf<guest_package_t?>(null) }
 
@@ -118,7 +118,7 @@ fun workspace_screen(
                 contentPadding = PaddingValues(bottom = 100.dp)
             ) {
                 item {
-                    application_tile(stringResource(R.string.guardian_name), stringResource(if (guardian_bundled) R.string.guardian_bundled else R.string.guardian_not_bundled), { guardian_dialog = true }) {
+                    application_tile(stringResource(R.string.guardian_name), stringResource(if (guardian_bundled) R.string.guardian_bundled else R.string.guardian_not_bundled), open_guardian) {
                         Image(painterResource(R.drawable.ic_frizguardian), contentDescription = null, modifier = Modifier.size(58.dp))
                     }
                 }
@@ -163,15 +163,6 @@ fun workspace_screen(
                 add_installed(package_name)
             }
         }
-    }
-
-    if (guardian_dialog) {
-        AlertDialog(
-            onDismissRequest = { guardian_dialog = false },
-            title = { Text(stringResource(R.string.guardian_name)) },
-            text = { Text(stringResource(R.string.guardian_description)) },
-            confirmButton = { TextButton(onClick = { guardian_dialog = false }) { Text(stringResource(R.string.close)) } }
-        )
     }
 
     if (check_dialog) {
@@ -281,7 +272,7 @@ private fun installed_picker(installed: List<installed_package_t>?, add: (String
             LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(filtered, key = { it.package_name }) { application ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { add(application.package_name) }.padding(vertical = 9.dp),
+                        Modifier.fillMaxWidth().semantics { contentDescription = "Ekle: ${application.package_name}" }.clickable { add(application.package_name) }.padding(vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {

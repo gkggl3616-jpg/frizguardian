@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -15,6 +16,7 @@
         android:theme="@style/Theme.FrizSpace"
         android:usesCleartextTraffic="false">
 
+        <activity android:name=".c_guardian_activity" android:exported="false" />
         <activity android:name=".c_main_activity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
