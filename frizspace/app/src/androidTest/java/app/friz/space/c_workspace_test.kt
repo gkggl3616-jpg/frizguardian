@@ -1,5 +1,10 @@
 package app.friz.space
 
+import androidx.activity.compose.setContent
+import android.content.Intent
+import android.view.WindowInsets
+import app.friz.space.ui.frizspace_theme
+import app.friz.space.ui.machine_screen
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,6 +20,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class c_workspace_test {
+    @Test
+    fun fullscreen_boot_surface() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = Intent(context, c_machine_activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as c_machine_activity
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    frizspace_theme {
+                        machine_screen(null, "Sistem paketleri açılıyor…", false, { _, _, _ -> }, {}, {})
+                    }
+                }
+            }
+            instrumentation.waitForIdleSync()
+            val screenshot = instrumentation.uiAutomation
+            screenshot.waitForIdle(500, 10000)
+            instrumentation.runOnMainSync {
+                val insets = activity.window.decorView.rootWindowInsets
+                assertFalse(insets.isVisible(WindowInsets.Type.statusBars()))
+                assertFalse(insets.isVisible(WindowInsets.Type.navigationBars()))
+            }
+            val bitmap = requireNotNull(screenshot.takeScreenshot())
+            context.openFileOutput("fullscreen.png", 0).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            bitmap.recycle()
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test
     fun live_filter() {
         val readings = listOf("Coins 91\nXP 191", "Coins 91\nXP 191", "Coins 91")

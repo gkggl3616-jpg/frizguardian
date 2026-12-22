@@ -36,7 +36,7 @@ class c_virtual_machine(private val store: c_image_store, private val transfer: 
         process?.destroy()
     }
 
-    suspend fun run(show: (Bitmap, String) -> Unit) {
+    suspend fun run(show: (Bitmap, String, Boolean) -> Unit) {
         check(store.engine.canExecute() && store.ready())
         val directory = store.directory
         val serial = File(directory, "serial.log")
@@ -106,7 +106,7 @@ class c_virtual_machine(private val store: c_image_store, private val transfer: 
 
                 val result = request("""{"execute":"screendump","arguments":{"filename":"frame.ppm"}}""")
                 if (result.has("return"))
-                    show(pixels.read(frame), stage)
+                    show(pixels.read(frame), stage, booted)
 
                 delay(if (booted) 200L else 850L)
             }

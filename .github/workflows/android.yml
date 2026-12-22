@@ -83,11 +83,11 @@ jobs:
           cp frizspace/app/build/outputs/apk/release/app-release-unsigned.apk dist/mobile-unsigned.apk
           unzip -p frizspace/app/build/outputs/apk/debug/app-debug.apk lib/arm64-v8a/libfrizqemu.so | cmp - frizspace/app/src/main/jniLibs/arm64-v8a/libfrizqemu.so
           cp frizspace/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/workspace-tests.apk
-          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.8.0.apk
-          unzip -p dist/FrizSpace-0.8.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
+          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.9.0.apk
+          unzip -p dist/FrizSpace-0.9.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
           cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.5.0.apk
           apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$apksigner" verify --print-certs dist/FrizSpace-0.8.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
+          "$apksigner" verify --print-certs dist/FrizSpace-0.9.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
           "$apksigner" verify --print-certs dist/FrizGuardian-0.5.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
           cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
 
@@ -98,7 +98,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FrizSpace-0.8.0-arm64
+          name: FrizSpace-0.9.0-arm64
           path: dist/*.apk
           if-no-files-found: error
 
@@ -115,7 +115,7 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: FrizSpace-0.8.0-arm64
+          name: FrizSpace-0.9.0-arm64
           path: dist
 
       - name: Prepare previous build for coexistence test
@@ -155,10 +155,11 @@ jobs:
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             adb shell pidof app.friz.space.mobile
             adb uninstall app.friz.space.mobile
-            adb install -r dist/FrizSpace-0.8.0.apk
+            adb install -r dist/FrizSpace-0.9.0.apk
             if [ -f previous/FrizSpace-0.7.0.apk ]; then adb shell pm path app.friz.space && adb shell pm path app.friz.space.mobile; fi
             adb install -r -t dist/workspace-tests.apk
             adb shell am instrument -w app.friz.space.mobile.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
+            adb exec-out run-as app.friz.space.mobile cat files/fullscreen.png > screenshots/10-FrizSpace-Mobile-boot.png
             adb shell am force-stop app.friz.space.mobile
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             sleep 3.2
@@ -212,11 +213,11 @@ jobs:
             sleep 2
             adb exec-out screencap -p > screenshots/09-help.png
             adb shell pidof app.friz.space.mobile
-            grep -F 'OK (6 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (7 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: FrizSpace-0.8.0-screenshots
+          name: FrizSpace-0.9.0-screenshots
           path: screenshots/*.png
           if-no-files-found: warn

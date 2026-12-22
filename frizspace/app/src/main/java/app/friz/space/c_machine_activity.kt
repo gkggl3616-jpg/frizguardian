@@ -5,24 +5,27 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.friz.space.ui.frizspace_theme
 import app.friz.space.ui.live_scan
+import app.friz.space.ui.machine_progress
+import app.friz.space.ui.machine_screen
 import app.friz.space.vm.c_image_store
 import app.friz.space.vm.c_virtual_machine
 import kotlinx.coroutines.*
@@ -38,6 +41,7 @@ class c_machine_activity : ComponentActivity() {
     private var frame by mutableStateOf<Bitmap?>(null)
     private val packages by lazy { app.friz.space.packages.c_guest_package_store(this) }
     private var share_apk by mutableStateOf(false)
+    private var booted by mutableStateOf(false)
     private var scanning by mutableStateOf(false)
     private var confirm by mutableStateOf(false)
 
@@ -48,6 +52,8 @@ class c_machine_activity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setDecorFitsSystemWindows(false)
+        window.insetsController?.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         ready = store.ready()
         val supported = store.engine.canExecute()
         setContent {
@@ -59,28 +65,30 @@ class c_machine_activity : ComponentActivity() {
                     return@frizspace_theme
                 }
                 BackHandler(enabled = running || installing) { if (running) confirm = true }
-                Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.safeDrawingPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (running)
+                    machine_screen(current, status, booted, { x, y, down -> machine?.pointer(x, y, down) }, { scanning = true }, { confirm = true })
+                else if (installing)
+                    machine_progress("Sistem imajı hazırlanıyor", install_progress)
+                else Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+                        Image(painterResource(R.drawable.ic_frizspace), null, Modifier.size(78.dp))
+                        Text("FRIZSPACE   /   MOBILE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                         Text("Sanal Android", style = MaterialTheme.typography.headlineSmall)
                         if (!supported)
                             Text("Bu motor ARM64 cihaz gerektirir. Motor dosyası bulunamadı veya çalıştırılamıyor.")
-                        else if (!ready && !installing) {
+                        else if (!ready) {
                             Text("LineageOS 24 · ARM64", style = MaterialTheme.typography.titleMedium)
                             Text("Topluluk imajını tarayıcıdan indir ve ZIP dosyasını açmadan seç. İndirme 1,12 GB. Kurulum için en az 6 GiB boş alan gerekir.")
                             Text("Deneysel sürüm. Sanal sistem çevrimdışı çalışır. Telefonundaki uygulamalar otomatik olarak aktarılmaz.")
-                            Button(onClick = {
+                            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c_image_store.source))) }
                                     .onFailure { status = "Tarayıcı açılamadı." }
                             }) { Text("İmajı indir") }
-                            OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("ZIP dosyasını seç") }
-                        }
-                        if (installing) {
-                            LinearProgressIndicator(progress = { install_progress / 100f }, modifier = Modifier.fillMaxWidth())
-                            Text("İmaj doğrulanıyor ve hazırlanıyor · %$install_progress")
+                            OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { picker.launch(arrayOf("*/*")) }) { Text("ZIP dosyasını seç") }
                         }
                         if (status.isNotEmpty())
                             Text(status, color = MaterialTheme.colorScheme.primary)
-                        if (supported && ready && !running) {
+                        if (supported && ready) {
                             Text("İlk açılış birkaç dakika sürebilir. Ekranı açık tut ve uygulamadan ayrılma. Sanal diskler cihazda saklanır.")
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = share_apk, onCheckedChange = { share_apk = it })
@@ -88,41 +96,9 @@ class c_machine_activity : ComponentActivity() {
                             }
                             if (share_apk)
                                 Text("Tek APK · en fazla 480 MiB. Sanal Android’de Dosyalar → USB → base.apk yolunu aç.")
-                            Button(onClick = ::start_machine) { Text("Android’i başlat") }
+                            Button(onClick = ::start_machine, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Android’i başlat") }
                         }
-                        if (running) {
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                val image = frame
-                                if (image == null)
-                                    CircularProgressIndicator()
-                                else
-                                    Image(image.asImageBitmap(), "Sanal ekran", Modifier.aspectRatio(image.width.toFloat() / image.height).pointerInput(image.width, image.height) {
-                                        awaitEachGesture {
-                                            val first = awaitFirstDown()
-                                            var point = first.position
-                                            machine?.pointer(point.x / size.width, point.y / size.height, true)
-                                            try {
-                                                while (true) {
-                                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
-                                                    point = change.position
-                                                    change.consume()
-                                                    if (!change.pressed)
-                                                        break
-
-                                                    machine?.pointer(point.x / size.width, point.y / size.height, true)
-                                                }
-                                            } finally {
-                                                machine?.pointer(point.x / size.width, point.y / size.height, false)
-                                            }
-                                        }
-                                    })
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { scanning = true }, enabled = current != null) { Text("FrizGuardian · Alan seç") }
-                                OutlinedButton(onClick = { confirm = true }) { Text("Durdur") }
-                            }
-                        } else if (!installing)
-                            TextButton(onClick = { finish() }) { Text("Geri") }
+                        TextButton(onClick = { finish() }) { Text("Geri") }
                     }
                 }
                 if (confirm)
@@ -135,6 +111,7 @@ class c_machine_activity : ComponentActivity() {
     }
 
     private fun install(uri: Uri) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         installing = true
         status = ""
         install_progress = 0
@@ -148,6 +125,7 @@ class c_machine_activity : ComponentActivity() {
             } catch (exception: Exception) {
                 status = "Kurulum başarısız. İndirilen ZIP dosyasını ve boş alanı kontrol et."
             } finally {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 installing = false
             }
         }
@@ -164,6 +142,7 @@ class c_machine_activity : ComponentActivity() {
         }
 
         val session = c_virtual_machine(store, transfer)
+        booted = false
         machine = session
         running = true
         status = "Sanal Android başlatılıyor…"
@@ -171,7 +150,8 @@ class c_machine_activity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    session.run { image, stage ->
+                    session.run { image, stage, completed ->
+                        booted = completed
                         frame = image
                         status = stage
                     }
@@ -190,6 +170,12 @@ class c_machine_activity : ComponentActivity() {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus)
+            window.insetsController?.hide(WindowInsets.Type.systemBars())
     }
 
     override fun onPause() {
