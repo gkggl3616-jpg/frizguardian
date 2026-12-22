@@ -147,6 +147,7 @@ jobs:
             mkdir -p screenshots
             adb shell wm size 1080x2400
             adb shell wm density 420
+            adb shell wm dismiss-keyguard
             adb shell settings put global window_animation_scale 1
             adb shell settings put global transition_animation_scale 1
             adb shell settings put global animator_duration_scale 1
@@ -158,6 +159,7 @@ jobs:
             adb install -r dist/FrizSpace-0.9.0.apk
             if [ -f previous/FrizSpace-0.7.0.apk ]; then adb shell pm path app.friz.space && adb shell pm path app.friz.space.mobile; fi
             adb install -r -t dist/workspace-tests.apk
+            adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             adb shell am instrument -w app.friz.space.mobile.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
             adb exec-out run-as app.friz.space.mobile cat files/fullscreen.png > screenshots/10-FrizSpace-Mobile-boot.png
             adb shell am force-stop app.friz.space.mobile

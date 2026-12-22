@@ -53,6 +53,7 @@ class c_machine_activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
+        window.decorView.post { enter_fullscreen() }
         ready = store.ready()
         val supported = store.engine.canExecute()
         setContent {
@@ -173,10 +174,12 @@ class c_machine_activity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus)
-            return
+        if (hasFocus)
+            enter_fullscreen()
+    }
 
-        val controller = window.decorView.windowInsetsController ?: return
+    private fun enter_fullscreen() {
+        val controller = window.insetsController ?: return
         controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsets.Type.systemBars())
     }

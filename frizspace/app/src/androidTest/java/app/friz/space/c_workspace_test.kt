@@ -42,6 +42,7 @@ class c_workspace_test {
     fun fullscreen_boot_surface() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val screenshot = instrumentation.uiAutomation
         val intent = Intent(context, c_machine_activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as c_machine_activity
         try {
@@ -53,7 +54,6 @@ class c_workspace_test {
                 }
             }
             instrumentation.waitForIdleSync()
-            val screenshot = instrumentation.uiAutomation
             val deadline = android.os.SystemClock.elapsedRealtime() + 8000
             var hidden = false
             while (!hidden && android.os.SystemClock.elapsedRealtime() < deadline) {
@@ -63,16 +63,16 @@ class c_workspace_test {
                 }
                 android.os.SystemClock.sleep(100)
             }
-            assertTrue(hidden)
-            screenshot.waitForIdle(500, 10000)
-            instrumentation.runOnMainSync {
-                val insets = activity.window.decorView.rootWindowInsets
-                assertFalse(insets.isVisible(WindowInsets.Type.statusBars()))
-                assertFalse(insets.isVisible(WindowInsets.Type.navigationBars()))
-            }
+            android.os.SystemClock.sleep(900)
             val bitmap = requireNotNull(screenshot.takeScreenshot())
             context.openFileOutput("fullscreen.png", 0).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             bitmap.recycle()
+            instrumentation.runOnMainSync {
+                val insets = activity.window.decorView.rootWindowInsets
+                assertTrue("Kurulum penceresi odakta değil", activity.hasWindowFocus())
+                assertFalse("Durum çubuğu açık", insets.isVisible(WindowInsets.Type.statusBars()))
+                assertFalse("Gezinme çubuğu açık", insets.isVisible(WindowInsets.Type.navigationBars()))
+            }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
