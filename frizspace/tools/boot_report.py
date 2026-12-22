@@ -13,7 +13,7 @@ def summarize(path):
         ("Android init", "init second stage started!"),
         ("VirtIO GPU", "Initialized virtio_gpu"),
         ("Zygote", "service 'zygote'"),
-        ("Boot completion trigger", "processing action (dev.bootcomplete=1")
+        ("Boot completion trigger", "processing action (sys.boot_completed=1")
     ]:
         line = next((line for line in serial.splitlines() if event in line), None)
         print(label, line.split("]")[0].strip("[ ") if line else "unverified")
