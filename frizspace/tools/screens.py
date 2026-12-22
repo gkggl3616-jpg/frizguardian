@@ -18,6 +18,23 @@ def capture(name):
     (directory / f"{name}.png").write_bytes(image)
 
 
+def tap_node(node):
+    left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+    adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+    time.sleep(1)
+
+
+def wait_for_launcher(nodes):
+    labels = {node.get("text"): node for node in nodes.iter("node")}
+    if "Pixel Launcher isn't responding" not in labels or "Wait" not in labels:
+        return False
+
+    print("Pixel Launcher did not respond. Waiting for the emulator home screen.")
+    capture("launcher-timeout")
+    tap_node(labels["Wait"])
+    return True
+
+
 def wait_for(label, tap=True):
     for attempt in range(8):
         adb("shell", "uiautomator", "dump", "/sdcard/friz.xml")
@@ -27,13 +44,14 @@ def wait_for(label, tap=True):
             time.sleep(1)
             continue
 
+        if wait_for_launcher(nodes):
+            continue
+
         for node in nodes.iter("node"):
             if label not in (node.get("text"), node.get("content-desc")):
                 continue
             if tap:
-                left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
-                adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
-                time.sleep(1)
+                tap_node(node)
             return
         time.sleep(1)
     capture("failure")

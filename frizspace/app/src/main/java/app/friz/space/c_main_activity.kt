@@ -19,6 +19,7 @@ import app.friz.space.ui.frizspace_theme
 import app.friz.space.ui.intro_screen
 import app.friz.space.ui.workspace_screen
 import app.friz.space.vm.c_vm_probe
+import app.friz.space.vm.c_image_store
 import app.friz.space.vm.vm_probe_t
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,8 @@ class c_main_activity : ComponentActivity() {
         }
 
         refresh()
+        if (!first && savedInstanceState == null && c_image_store(this).checkpoint.available)
+            startActivity(Intent(this, c_machine_activity::class.java))
     }
 
     private fun refresh() {

@@ -77,6 +77,23 @@ class c_transport_test {
     }
 
     @Test
+    fun wait_for_guest_animation() {
+        val file = File.createTempFile("boot", ".log", context.cacheDir)
+        try {
+            val progress = c_boot_progress()
+            file.writeText("init: ... started service 'bootanim' has pid 654\nprocessing action (sys.boot_completed=1)\n")
+            progress.update(file)
+            assertTrue(progress.completed)
+            assertFalse(progress.display_ready)
+            file.appendText("init: Service 'bootanim' (pid 654) exited with status 0\n")
+            progress.update(file)
+            assertTrue(progress.display_ready)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun thermal_limit() {
         val device = vm_probe_t("16", 36, "arm64-v8a", 8L shl 30, 6L shl 30, 16L shl 30, 8, null, thermal = PowerManager.THERMAL_STATUS_SEVERE)
         assertEquals("Lite", machine_profile_t.select(device).name)

@@ -39,8 +39,8 @@ class c_machine_activity : ComponentActivity() {
             val service = (binder as c_machine_service.c_connection).service
             session = service
             service.background(!started)
-            if (started && service.supported && !service.ready && service.status.isEmpty())
-                service.start(share_apk)
+            if (started && service.supported && (!service.ready || service.resumable) && service.status.isEmpty())
+                service.start(share_apk, service.resumable)
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -78,7 +78,7 @@ class c_machine_activity : ComponentActivity() {
         val image = service.frame
         val scan_session = remember(machine) { c_scan_session() }
         var confirmation by remember(machine, service.installing) { mutableStateOf<String?>(null) }
-        val keep_awake = service.installing || machine != null && !service.paused
+        val keep_awake = service.preparing || service.installing || machine != null && !service.paused
         DisposableEffect(keep_awake) {
             if (keep_awake)
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -100,21 +100,34 @@ class c_machine_activity : ComponentActivity() {
         }
         when {
             service.installing -> machine_progress("Sistem imajı hazırlanıyor", service.progress)
+            service.preparing -> machine_progress(service.status.ifEmpty { "Sanal Android hazırlanıyor…" })
             machine != null -> machine_screen(
                 image, service.status, service.booted, machine::pointer, { scanning = true }, { confirmation = "Durdur" },
                 { machine.display_boot = it }, service.paused, machine::suspend_guest, { confirmation = "Yeniden başlat" },
-                machine::power_key, service.metrics, service.thermal
+                machine::power_key, service.metrics, service.thermal,
+                if (machine.supports_save) machine::save_and_close else null
             )
-            else -> setup_screen(service)
+            else -> setup_screen(service) { confirmation = "Normal başlat" }
         }
         val action = confirmation ?: return
         AlertDialog(
             onDismissRequest = { confirmation = null },
             title = { Text(action) },
-            text = { Text(if (service.installing) "Hazırlanan geçici dosyalar silinecek." else "Kaydedilmemiş değişiklikler kaybolabilir. Mümkünse Android içinden kapat.") },
+            text = {
+                val message = when {
+                    service.installing -> "Hazırlanan geçici dosyalar silinecek."
+                    action == "Normal başlat" -> "Hızlı dönüş kaydı bırakılacak. Sanal diskteki dosyaların korunur."
+                    else -> "Kaydedilmemiş değişiklikler kaybolabilir. Mümkünse Android içinden kapat."
+                }
+                Text(message)
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    if (action == "Yeniden başlat") machine?.restart() else service.close()
+                    when (action) {
+                        "Yeniden başlat" -> machine?.restart()
+                        "Normal başlat" -> service.start(share_apk)
+                        else -> service.close()
+                    }
                     confirmation = null
                 }) { Text(action) }
             },
@@ -123,7 +136,7 @@ class c_machine_activity : ComponentActivity() {
     }
 
     @Composable
-    private fun setup_screen(service: c_machine_service) {
+    private fun setup_screen(service: c_machine_service, normal_boot: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
                 Image(painterResource(R.drawable.ic_frizspace), null, Modifier.size(78.dp))
@@ -147,7 +160,12 @@ class c_machine_activity : ComponentActivity() {
                     }
                     if (share_apk)
                         Text("Android içinde Dosyalar → USB’yi aç. Tek APK için base.apk dosyasına dokun. Parçalı paket için FrizLoader.apk’yı yükleyip parçaları seç.")
-                    Button(onClick = { service.start(share_apk) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Android’i başlat") }
+                    if (service.resumable) {
+                        Button(onClick = { service.start(false, true) }, modifier = Modifier.fillMaxWidth()) { Text("Kaldığım yerden devam et") }
+                        TextButton(onClick = normal_boot) { Text("Normal başlat") }
+                    } else {
+                        Button(onClick = { service.start(share_apk) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Android’i başlat") }
+                    }
                 }
                 TextButton(onClick = { finish() }) { Text("Geri") }
             }

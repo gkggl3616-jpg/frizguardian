@@ -100,7 +100,7 @@ class c_workspace_test {
         assertFalse(store.installed_packages().any { it.package_name == context.packageName })
         try {
             repeat(2) { store.import_installed(name) }
-            val transfer = store.prepare_transfer()
+            val transfer = store.prepare_transfer(requireNotNull(store.selected_media()))
             assertTrue(java.io.File(transfer, "base.apk").isFile)
             store.release_transfer(transfer)
             assertEquals(name, store.packages().single().package_name)

@@ -96,7 +96,10 @@ class c_guest_package_store(private val context: Context) {
             directory?.takeUnless { it == mounted }?.deleteRecursively()
     }
 
-    fun prepare_transfer(): File = synchronized(slot_lock) {
+    fun selected_media(): String? = synchronized(slot_lock) { preferences.all.values.singleOrNull() as? String }
+
+    fun prepare_transfer(expected: String): File = synchronized(slot_lock) {
+        check(selected_media() == expected)
         val selected = preferences.all.entries.single()
         val source = requireNotNull(stored_directory(selected.value as String))
         val files = requireNotNull(source.listFiles())

@@ -162,6 +162,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             mkdir -p screenshots
+            timeout 35 adb shell am wait-for-broadcast-idle || sleep 5
             adb shell wm size 1080x2400
             adb shell wm density 420
             adb shell wm dismiss-keyguard
@@ -197,7 +198,7 @@ jobs:
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             python3 frizspace/tools/screens.py
             adb shell pidof app.friz.space.mobile
-            grep -F 'OK (17 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (20 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -205,3 +206,29 @@ jobs:
           name: FrizSpace-2.0.0-rc1-screenshots-${{ matrix.api }}
           path: screenshots/*.png
           if-no-files-found: warn
+
+  offline:
+    needs: [build, screenshots]
+    if: github.ref == 'refs/heads/frizspace/2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FrizSpace-2.0.0-rc1-arm64
+          path: dist
+      - name: Pack the verified offline system
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 3 https://github.com/jqssun/android-lineage-qemu/releases/download/v2026.12.17/UTM-VM-lineage-24.0-20261217-jqssun-virtio_arm64only.zip -o "$RUNNER_TEMP/system.zip"
+          python3 frizspace/tools/package_system.py dist/mobile-unsigned.apk "$RUNNER_TEMP/system.zip" mobile-offline-unsigned.apk
+          zipalign=$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -1)
+          "$zipalign" -c 4 mobile-offline-unsigned.apk
+          sha256sum mobile-offline-unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrizSpace-2.0.0-rc1-offline
+          path: mobile-offline-unsigned.apk
+          retention-days: 2
+          compression-level: 0

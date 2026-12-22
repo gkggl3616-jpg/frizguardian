@@ -11,6 +11,7 @@ import java.util.zip.ZipInputStream
 class c_image_store(private val context: Context) {
     val directory = File(context.noBackupFilesDir, "virtio")
     val engine = File(context.applicationInfo.nativeLibraryDir, "libfrizqemu.so")
+    val checkpoint by lazy { c_checkpoint(directory, "${context.applicationInfo.sourceDir}:${engine.length()}") }
     private val staging = File(context.noBackupFilesDir, "virtio-staging")
     private val images = mapOf("vda.qcow2" to 2230976512L, "vdb.qcow2" to 196864L, "efi_vars.fd" to 334848L)
 

@@ -4,15 +4,17 @@ import android.os.SystemClock
 import java.io.File
 import java.io.RandomAccessFile
 
-class c_boot_progress(private var position: Long = 0L) {
+class c_boot_progress(private var position: Long = 0L, restored: Boolean = false) {
     private val packages = mutableSetOf<String>()
     private val buffer = ByteArray(64 * 1024)
     private val partial = StringBuilder()
-    private var stage = "Sanal donanım başlatılıyor…"
+    private var stage = if (restored) "Kayıtlı Android oturumu" else "Sanal donanım başlatılıyor…"
     private var changed_at = SystemClock.elapsedRealtime()
-    private var launches = 0
+    private var launches = if (restored) 1 else 0
     val restarts get() = (launches - 1).coerceAtLeast(0)
-    var completed = false
+    private var animating = false
+    val display_ready get() = completed && !animating
+    var completed = restored
         private set
 
     fun update(serial: File) {
@@ -48,12 +50,17 @@ class c_boot_progress(private var position: Long = 0L) {
 
     private fun accept(line: String) {
         val next = when {
+            "Service 'bootanim' (pid" in line && ("exited" in line || "received SIG" in line) -> {
+                animating = false
+                if (completed) "Görüntü bekleniyor…" else "Android hazırlanıyor…"
+            }
             "processing action (sys.boot_completed=1)" in line -> {
                 completed = true
-                "Android hazır"
+                if (animating) "Açılış animasyonu tamamlanıyor…" else "Görüntü bekleniyor…"
             }
             "init first stage started" in line -> {
                 completed = false
+                animating = false
                 launches = 0
                 packages.clear()
                 "Android başlatılıyor…"
@@ -76,7 +83,10 @@ class c_boot_progress(private var position: Long = 0L) {
             }
             "Marking APEXd as activated" in line -> "Sistem paketleri etkinleştirildi"
             "started service 'surfaceflinger'" in line -> "Görüntü sistemi hazırlanıyor…"
-            "started service 'bootanim'" in line -> "Android arayüzü yükleniyor…"
+            "started service 'bootanim'" in line -> {
+                animating = true
+                "Android arayüzü yükleniyor…"
+            }
             else -> return
         }
         if (stage != next) {

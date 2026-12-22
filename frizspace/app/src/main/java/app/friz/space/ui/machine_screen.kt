@@ -36,39 +36,40 @@ fun machine_progress(status: String, progress: Int? = null) {
     val accent = MaterialTheme.colorScheme.primary
     val orbit = rememberInfiniteTransition(label = "Yörünge")
     val angle by orbit.animateFloat(0f, 360f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "Hareket")
-    val colors = listOf(Color(0xff10323d), Color(0xff0a1321), Color(0xff060a12))
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(colors)), contentAlignment = Alignment.Center) {
-        val diameter = minOf(maxWidth * 0.55f, maxHeight * 0.38f, 238.dp)
-        Column(Modifier.safeDrawingPadding().padding(horizontal = 24.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("F R I Z S P A C E", color = Color.White, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(diameter * 0.22f))
+    val depth = listOf(Color(0xff122b3d), Color(0xff0b1424), Color(0xff050810))
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(depth)), contentAlignment = Alignment.Center) {
+        val diameter = minOf(maxWidth * 0.56f, maxHeight * 0.39f, 232.dp)
+        val compact = maxHeight < 500.dp
+        Column(Modifier.safeDrawingPadding().padding(horizontal = 26.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val radius = size.minDimension / 2
-                    val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(accent.copy(alpha = 0.09f), style = stroke)
-                    drawCircle(accent.copy(alpha = 0.18f), radius * 0.83f, style = Stroke(1.dp.toPx()))
-                    repeat(60) { tick ->
-                        rotate(tick * 6f) {
-                            val length = if (tick % 5 == 0) 0.08f else 0.035f
-                            drawLine(accent.copy(alpha = 0.4f), Offset(radius, radius * 0.07f), Offset(radius, radius * (0.07f + length)), 1.dp.toPx())
-                        }
-                    }
-                    val sweep = if (progress == null) 104f else 360f * progress / 100f
+                    val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+                    val glow = Brush.radialGradient(listOf(accent.copy(alpha = 0.20f), Color.Transparent), center, radius * 1.35f)
+                    drawCircle(glow, radius * 1.35f)
+                    star_flight(center, radius * 0.54f, 0.86f)
+                    drawCircle(accent.copy(alpha = 0.10f), radius, style = stroke)
+                    drawCircle(accent.copy(alpha = 0.24f), radius * 0.8f, style = Stroke(1.dp.toPx()))
+                    val sweep = if (progress == null) 96f else 360f * progress / 100f
                     val start = if (progress == null) angle else -90f
                     drawArc(accent, start, sweep, false, style = stroke)
-                    if (progress == null)
+                    if (progress == null) {
                         drawArc(Color(0xff829aff), start + 180f, 42f, false, style = stroke)
+                        rotate(angle + sweep) { drawCircle(Color.White, 2.dp.toPx(), Offset(size.width, center.y)) }
+                    }
                 }
-                if (progress == null)
-                    Image(painterResource(R.drawable.ic_frizspace), null, Modifier.fillMaxSize(0.48f).clip(CircleShape))
-                else
-                    Text("%$progress", fontSize = 29.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                Image(painterResource(R.drawable.ic_frizspace), "FrizSpace", Modifier.fillMaxSize(0.56f).clip(CircleShape))
             }
-            Spacer(Modifier.height(diameter * 0.22f))
-            Text(status, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            Text("İlk açılış uzun sürebilir. Bu ekranı açık tut.", color = Color(0xffa9bdcf), fontSize = 14.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(if (compact) 8.dp else 26.dp))
+            Text("FRIZSPACE", color = Color.White, fontSize = if (compact) 19.sp else 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 5.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Image(painterResource(R.drawable.ic_frizguardian), null, Modifier.size(24.dp).clip(CircleShape))
+                Text("FrizGuardian", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+            Spacer(Modifier.height(if (compact) 10.dp else 36.dp))
+            if (progress != null)
+                Text("%$progress", color = accent, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(status, color = Color(0xffd6e6f6), fontSize = 16.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -76,7 +77,7 @@ fun machine_progress(status: String, progress: Int? = null) {
 @Composable
 fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Float, Float, Boolean) -> Unit, scan: () -> Unit, stop: () -> Unit, display_boot: (Boolean) -> Unit = {},
     paused: Boolean = false, suspend_guest: (Boolean) -> Unit = {}, restart: () -> Unit = {}, power: () -> Unit = {},
-    metrics: metrics_t = metrics_t(), thermal: Int = 0
+    metrics: metrics_t = metrics_t(), thermal: Int = 0, save: (() -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     var diagnostics by remember { mutableStateOf(false) }
@@ -160,6 +161,8 @@ fun machine_screen(image: Bitmap?, status: String, booted: Boolean, pointer: (Fl
                     DropdownMenuItem(text = { Text("Güç tuşu") }, enabled = !paused, onClick = { expanded = false; power() })
                     DropdownMenuItem(text = { Text("Tanılama") }, onClick = { expanded = false; diagnostics = true })
                     DropdownMenuItem(text = { Text("Yeniden başlat") }, onClick = { expanded = false; restart() })
+                    if (booted && image != null && save != null)
+                        DropdownMenuItem(text = { Text("Kaydet ve kapat") }, onClick = { expanded = false; save() })
                     DropdownMenuItem(text = { Text("Durdur", color = MaterialTheme.colorScheme.error) }, onClick = { expanded = false; stop() })
                 }
             }

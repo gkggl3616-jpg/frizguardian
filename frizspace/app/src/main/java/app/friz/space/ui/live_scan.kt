@@ -122,7 +122,7 @@ fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
             })
 
         if (selecting) {
-            Surface(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp), color = Color(0xee101c2b), shape = MaterialTheme.shapes.large) {
+            Surface(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp), color = Color(0xee101c2b), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
                 Row(Modifier.padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Sayıyı ve adını çerçevele", Modifier.weight(1f), fontSize = 14.sp)
                     TextButton(onClick = { if (area != null) selecting = false else close() }) { Text("Vazgeç") }
@@ -137,7 +137,7 @@ fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
         }
         Surface(
             modifier = Modifier.align(alignment).safeDrawingPadding().imePadding().padding(10.dp).widthIn(max = 530.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.large, color = Color(0xf5111b29), shadowElevation = 12.dp
+            shape = MaterialTheme.shapes.large, color = Color(0xf5111b29), contentColor = Color(0xffedf5ff), shadowElevation = 12.dp
         ) {
             Column(Modifier.heightIn(max = 422.dp).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -159,8 +159,12 @@ fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (tab == 0) {
                         OutlinedTextField(
-                            session.target, { if (it.length <= 32) session.target = it }, Modifier.fillMaxWidth(),
+                            session.target, { if (it.length <= 32 && it.all { char -> char.isDigit() || char in "+-.,−" }) session.target = it }, Modifier.fillMaxWidth(),
                             singleLine = true, label = { Text("Tam değer") }, placeholder = { Text("Boş bırakırsan tüm sayılar") },
+                            trailingIcon = {
+                                if (session.target.isNotEmpty())
+                                    TextButton(onClick = { session.target = "" }) { Text("Sil") }
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                         )
                         Text("En düşük okuma uyumu    %${session.threshold}", color = accent, fontSize = 14.sp)
@@ -183,7 +187,7 @@ fun live_scan(image: Bitmap, session: c_scan_session, close: () -> Unit) {
                         for (entry in rows) {
                             HorizontalDivider()
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(entry, Modifier.weight(1f), fontSize = 16.sp)
+                                Text(entry, Modifier.weight(1f), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 val exists = entry in session.saved
                                 TextButton(onClick = { if (exists) session.saved.remove(entry) else session.saved.add(entry) }) {
                                     Text(if (exists) "Kaldır" else "Kaydet")
