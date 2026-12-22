@@ -62,6 +62,11 @@ class c_boot_progress(private var position: Long = 0L) {
                 completed = false
                 "Android uygulama servisi durdu."
             }
+            "started service 'zygote'" in line -> {
+                completed = false
+                launches++
+                if (launches > 1) "Android yeniden başlatılıyor · $launches" else "Uygulama servisleri başlatılıyor…"
+            }
             completed -> return
             "init second stage started" in line -> "Sistem servisleri başlatılıyor…"
             "Decompressing/system/apex/" in line -> {
@@ -70,11 +75,6 @@ class c_boot_progress(private var position: Long = 0L) {
                 "Sistem paketleri açılıyor · ${packages.size}\n${name.removePrefix("com.android.")}"
             }
             "Marking APEXd as activated" in line -> "Sistem paketleri etkinleştirildi"
-            "started service 'zygote'" in line -> {
-                completed = false
-                launches++
-                if (launches > 1) "Android yeniden başlatılıyor · $launches" else "Uygulama servisleri başlatılıyor…"
-            }
             "started service 'surfaceflinger'" in line -> "Görüntü sistemi hazırlanıyor…"
             "started service 'bootanim'" in line -> "Android arayüzü yükleniyor…"
             else -> return

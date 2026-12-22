@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FrizSpace"
-include(":app", ":guardian")
+include(":app", ":guardian", ":loader")
 
 includeBuild("../frizguardian") {
     name = "frizguardian"

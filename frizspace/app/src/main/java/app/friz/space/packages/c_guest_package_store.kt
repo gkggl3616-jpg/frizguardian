@@ -14,6 +14,7 @@ class c_guest_package_store(private val context: Context) {
     private val root = File(context.filesDir, "guest_packages").apply { mkdirs() }
     private val preferences = context.getSharedPreferences("guest_packages", Context.MODE_PRIVATE)
     private val package_manager = context.packageManager
+    private val verifier = c_archive_verifier(package_manager)
 
     fun packages(): List<guest_package_t> = synchronized(slot_lock) {
         preferences.all.values.mapNotNull { value ->
@@ -38,14 +39,13 @@ class c_guest_package_store(private val context: Context) {
             .toList()
     }
 
-    fun import_file(uri: Uri): guest_package_t {
-        require(uri.scheme == "content")
-
+    fun import_files(uris: List<Uri>): guest_package_t {
+        require(uris.size in 1..maximum_parts && uris.distinct().size == uris.size && uris.all { it.scheme == "content" })
         return stage { directory ->
-            val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("APK unavailable")
-
-            stream.use { source ->
-                copy_apk(source, File(directory, base_apk))
+            var remaining = maximum_transfer
+            for ((index, uri) in uris.withIndex()) {
+                val stream = requireNotNull(context.contentResolver.openInputStream(uri))
+                remaining -= stream.use { copy_apk(it, File(directory, "part_$index.apk"), remaining) }
             }
         }
     }
@@ -58,18 +58,18 @@ class c_guest_package_store(private val context: Context) {
         val application = package_manager.getApplicationInfo(package_name, 0)
         val paths = listOf(application.sourceDir) + application.splitSourceDirs.orEmpty()
 
+        require(paths.size in 1..maximum_parts)
         return stage { directory ->
+            var remaining = maximum_transfer
             for ((index, path) in paths.withIndex()) {
                 val destination = File(directory, if (index == 0) base_apk else "split_$index.apk")
-                File(path).inputStream().use { source ->
-                    copy_apk(source, destination)
-                }
+                remaining -= File(path).inputStream().use { copy_apk(it, destination, remaining) }
             }
         }
     }
 
-    private fun copy_apk(source: InputStream, destination: File) {
-        val available = requireNotNull(destination.parentFile).usableSpace - reserve_bytes
+    private fun copy_apk(source: InputStream, destination: File, remaining: Long): Long {
+        val available = minOf(remaining, requireNotNull(destination.parentFile).usableSpace - reserve_bytes)
         require(available > 0)
         val buffer = ByteArray(copy_buffer_size)
         var copied = 0L
@@ -86,6 +86,7 @@ class c_guest_package_store(private val context: Context) {
             }
         }
         require(copied > 0)
+        return copied
     }
 
     fun remove(package_name: String) = synchronized(slot_lock) {
@@ -95,11 +96,27 @@ class c_guest_package_store(private val context: Context) {
             directory?.deleteRecursively()
     }
 
-    fun transfer_directory(): File? = synchronized(slot_lock) {
-        val name = preferences.all.values.singleOrNull() as? String ?: return@synchronized null
-        val directory = stored_directory(name) ?: return@synchronized null
-        val file = directory.listFiles()?.singleOrNull() ?: return@synchronized null
-        directory.takeIf { file.name == base_apk && file.isFile && file.length() in 1L..maximum_transfer }
+    fun prepare_transfer(): File = synchronized(slot_lock) {
+        val selected = preferences.all.entries.single()
+        val source = requireNotNull(stored_directory(selected.value as String))
+        val files = requireNotNull(source.listFiles())
+        require(files.size in 1..maximum_parts && files.sumOf { it.length() } in 1L..maximum_transfer)
+        require(verifier.verify(source).packageName == selected.key)
+        val transfer = File(context.noBackupFilesDir, "guest_usb")
+        transfer.deleteRecursively()
+        check(transfer.mkdir())
+        try {
+            for (file in files)
+                Files.createLink(File(transfer, file.name).toPath(), file.toPath())
+            if (files.size > 1)
+                context.assets.open("frizloader.apk").use { input ->
+                    File(transfer, "FrizLoader.apk").outputStream().use { input.copyTo(it) }
+                }
+            transfer
+        } catch (exception: Exception) {
+            transfer.deleteRecursively()
+            throw exception
+        }
     }
 
     fun guardian_bundled(): Boolean =
@@ -116,11 +133,14 @@ class c_guest_package_store(private val context: Context) {
         try {
             copy(directory)
 
+            val verified = verifier.verify(directory)
             val application = read_package(directory) ?: throw IllegalArgumentException("Invalid APK")
-            require(application.package_name != context.packageName && application.package_name != guardian_package)
+            require(application.package_name != context.packageName && application.package_name != guardian_package && application.package_name != loader_package)
 
             check(preferences.all.keys.all { it == application.package_name }) { "Önce mevcut paketi kaldır." }
             val previous = preferences.getString(application.package_name, null)?.let(::stored_directory)
+            if (previous != null)
+                require(verifier.same_signers(verified, verifier.verify(previous)))
             check(preferences.edit().putString(application.package_name, directory.name).commit())
 
             committed = true
@@ -157,6 +177,8 @@ class c_guest_package_store(private val context: Context) {
     companion object {
         private val slot_lock = Any()
         const val guardian_package = "app.friz.guardian"
+        private const val loader_package = "app.friz.loader"
+        private const val maximum_parts = 128
         private const val maximum_transfer = 480L * 1024 * 1024
         private const val reserve_bytes = 128L * 1024 * 1024
         private const val copy_buffer_size = 64 * 1024

@@ -85,7 +85,10 @@ dependencies {
 val bundle_guardian_debug by tasks.registering(Sync::class) {
     dependsOn(gradle.includedBuild("frizguardian").task(":app:assembleDebug"))
     from(rootProject.layout.projectDirectory.file("../frizguardian/app/build/outputs/apk/debug/app-debug.apk"))
-    rename { "frizguardian.apk" }
+    rename("app-debug.apk", "frizguardian.apk")
+    dependsOn(":loader:assembleDebug")
+    from(rootProject.layout.projectDirectory.file("loader/build/outputs/apk/debug/loader-debug.apk"))
+    rename("loader-debug.apk", "frizloader.apk")
     into(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))
 }
 

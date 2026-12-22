@@ -100,6 +100,9 @@ class c_workspace_test {
         assertFalse(store.installed_packages().any { it.package_name == context.packageName })
         try {
             repeat(2) { store.import_installed(name) }
+            val transfer = store.prepare_transfer()
+            assertTrue(java.io.File(transfer, "base.apk").isFile)
+            transfer.deleteRecursively()
             val other = store.installed_packages().first { it.package_name != name }.package_name
             val second = runCatching { c_guest_package_store(context).import_installed(other) }
             assertEquals("Önce mevcut paketi kaldır.", second.exceptionOrNull()?.message)

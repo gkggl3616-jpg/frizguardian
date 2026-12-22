@@ -39,7 +39,7 @@ class c_machine_activity : ComponentActivity() {
             session = service
             service.background(!started)
             if (started && service.supported && !service.ready && service.status.isEmpty())
-                service.start(false)
+                service.start(share_apk)
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -50,6 +50,7 @@ class c_machine_activity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        share_apk = intent.getBooleanExtra("share_package", false)
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
@@ -132,7 +133,7 @@ class c_machine_activity : ComponentActivity() {
                 if (!service.supported)
                     Text("ARM64 sanallaştırma motoru bu cihazda kullanılamıyor.")
                 else if (!service.ready)
-                    Button(onClick = { service.start(false) }) { Text("Yeniden dene") }
+                    Button(onClick = { service.start(share_apk) }) { Text("Yeniden dene") }
                 else {
                     service.profile?.let { profile ->
                         Text("${profile.name} · ${profile.cores} çekirdek · ${profile.memory} MiB · ${profile.width}×${profile.height}", color = MaterialTheme.colorScheme.primary)
@@ -144,7 +145,7 @@ class c_machine_activity : ComponentActivity() {
                         Text("Seçili paketi salt okunur USB ile paylaş")
                     }
                     if (share_apk)
-                        Text("Tek APK için Dosyalar → USB → base.apk yolunu aç. Parçalı APK'lar Android içinde uyumlu bir paket yükleyici gerektirir.")
+                        Text("Android içinde Dosyalar → USB’yi aç. Tek APK için base.apk dosyasına dokun. Parçalı paket için FrizLoader.apk’yı yükleyip parçaları seç.")
                     Button(onClick = { service.start(share_apk) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Android’i başlat") }
                 }
                 TextButton(onClick = { finish() }) { Text("Geri") }

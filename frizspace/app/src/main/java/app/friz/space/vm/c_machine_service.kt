@@ -14,6 +14,7 @@ import app.friz.space.R
 import app.friz.space.c_machine_activity
 import app.friz.space.packages.c_guest_package_store
 import kotlinx.coroutines.*
+import java.io.File
 
 class c_machine_service : Service() {
     inner class c_connection : Binder() {
@@ -88,15 +89,14 @@ class c_machine_service : Service() {
         if (active?.isActive == true || !supported)
             return
 
-        val transfer = if (share) packages.transfer_directory() else null
-        if (share && transfer == null) {
-            status = "USB için toplam 480 MiB veya daha küçük, doğrulanmış bir paket seç."
-            return
-        }
-
         active = scope.launch {
+            var transfer: File? = null
             try {
                 announce()
+                if (share) {
+                    status = "Paket imzası doğrulanıyor…"
+                    transfer = withContext(Dispatchers.IO) { packages.prepare_transfer() }
+                }
                 if (!ready) {
                     installing = true
                     progress = 0
@@ -130,11 +130,13 @@ class c_machine_service : Service() {
                 throw exception
             } catch (exception: Exception) {
                 status = when {
+                    share && transfer == null -> "Paket doğrulanamadı. Tüm APK parçalarını aynı sürümden seç. Üst sınır 480 MiB."
                     installing && images.directory.parentFile?.usableSpace?.let { it < 5L * 1024 * 1024 * 1024 } == true -> "Kurulum için en az 5 GiB boş alan gerekiyor."
                     installing -> "İmaj hazırlanamadı. Paket bütünlüğünü ve boş alanı denetle."
                     else -> "Motor durdu · ${exception.javaClass.simpleName}. Sanal disk korundu."
                 }
             } finally {
+                withContext(NonCancellable + Dispatchers.IO) { transfer?.deleteRecursively() }
                 machine = null
                 installing = false
                 frame = null

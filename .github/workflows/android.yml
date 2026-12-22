@@ -105,6 +105,15 @@ jobs:
           keytool -genkeypair -alias installcheck -keystore "$RUNNER_TEMP/installcheck.p12" -keyalg RSA -validity 2 -storepass installcheck -dname CN=InstallCheck
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/installcheck.p12" --ks-pass pass:installcheck --out dist/mobile-check.apk dist/mobile-unsigned.apk
 
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          unzip -p dist/mobile-unsigned.apk assets/frizloader.apk > "$RUNNER_TEMP/loader.apk"
+          "$tools/apksigner" verify "$RUNNER_TEMP/loader.apk"
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.friz.loader" split="config.friz" android:versionCode="1"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36"/><application android:hasCode="false"/></manifest>' > "$RUNNER_TEMP/AndroidManifest.xml"
+          "$tools/aapt2" link -I "$ANDROID_HOME/platforms/android-36/android.jar" --manifest "$RUNNER_TEMP/AndroidManifest.xml" -o "$RUNNER_TEMP/split.apk"
+          for part in loader split; do
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/installcheck.p12" --ks-pass pass:installcheck --out "dist/$part.apk" "$RUNNER_TEMP/$part.apk"
+          done
+
           if [ -f previous/mobile-unsigned.apk ]; then
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/installcheck.p12" --ks-pass pass:installcheck --out dist/previous-check.apk previous/mobile-unsigned.apk
           fi
@@ -120,7 +129,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        api: [31, 34, 36]
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -166,17 +175,26 @@ jobs:
             adb uninstall app.friz.space.mobile
             adb install -r dist/FrizSpace-2.0.0-rc1.apk
             adb install -r -t dist/workspace-tests.apk
+            adb install-multiple -r -t dist/loader.apk dist/split.apk
+            adb shell am start -W -n app.friz.loader/.c_loader_activity
+            sleep 1
+            adb exec-out screencap -p > screenshots/13-FrizLoader.png
+            adb shell pidof app.friz.loader
+            adb shell am force-stop app.friz.loader
+            adb shell "run-as app.friz.space.mobile sh -c 'cat > loader.apk'" < dist/loader.apk
+            adb shell "run-as app.friz.space.mobile sh -c 'cat > split.apk'" < dist/split.apk
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             adb shell am instrument -w app.friz.space.mobile.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
             adb exec-out run-as app.friz.space.mobile cat files/fullscreen.png > screenshots/10-FrizSpace-Mobile-boot.png
             adb exec-out run-as app.friz.space.mobile cat files/controls.png > screenshots/11-FrizSpace-controls.png
+            adb exec-out run-as app.friz.space.mobile cat files/report.png > screenshots/12-FrizSpace-report.png
             adb shell am force-stop app.friz.space.mobile
             adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
             sleep 3.2
             adb exec-out screencap -p > screenshots/01-FrizSpace-intro.png
             python3 frizspace/tools/screens.py
             adb shell pidof app.friz.space.mobile
-            grep -F 'OK (14 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (16 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()

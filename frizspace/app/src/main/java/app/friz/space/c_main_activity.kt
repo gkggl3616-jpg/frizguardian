@@ -34,9 +34,9 @@ class c_main_activity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var message by mutableStateOf<String?>(null)
 
-    private val select_apk = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null)
-            import_apk(uri)
+    private val select_apk = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty())
+            import_apk(uris)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,8 +98,8 @@ class c_main_activity : ComponentActivity() {
         }
     }
 
-    private fun import_apk(uri: Uri) {
-        import_package { store.import_file(uri) }
+    private fun import_apk(uris: List<Uri>) {
+        import_package { store.import_files(uris) }
     }
 
     private fun import_installed(package_name: String) {

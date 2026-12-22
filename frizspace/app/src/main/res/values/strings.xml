@@ -19,14 +19,14 @@
     <string name="add_installed">Telefondaki uygulamalar</string>
     <string name="add_installed_description">Yalnızca seçtiğin uygulamanın APK paketlerini kopyala.</string>
     <string name="add_apk">APK dosyası seç</string>
-    <string name="add_apk_description">Kendi cihazındaki bir APK dosyasını ekle.</string>
+    <string name="add_apk_description">Tek APK veya aynı paketin ana dosyasıyla tüm parçalarını birlikte seç. En fazla 480 MiB.</string>
     <string name="search_applications">Uygulamaları ara</string>
     <string name="no_installed">Gösterilebilecek uygulama bulunamadı.</string>
     <string name="no_search_results">Aramayla eşleşen uygulama yok.</string>
     <string name="loading">Yükleniyor</string>
     <string name="importing">APK paketi hazırlanıyor</string>
     <string name="import_success">%1$s misafir sistem için hazırlandı.</string>
-    <string name="import_error">APK hazırlanamadı. Geçerli, erişilebilir bir APK seçtiğinden emin ol.</string>
+    <string name="import_error">APK doğrulanamadı. İmzayı, sürümü ve parçaları kontrol et. Toplam sınır 480 MiB.</string>
     <string name="refresh_error">Çalışma alanı okunamadı.</string>
     <string name="remove_package">Listeden kaldır</string>
     <string name="remove_description">Yalnızca FrizSpace içindeki hazırlanmış paket kopyası silinir. Telefonda kurulu uygulama ve verileri değişmez.</string>
@@ -36,7 +36,7 @@
     <string name="version">Sürüm: %1$s</string>
     <string name="size">Paket boyutu: %1$s</string>
     <string name="apk_count">%1$d APK parçası</string>
-    <string name="queued_description">Tek parça APK için Kurulum ekranından USB paylaşımını aç. Sanal Android içinde Dosyalar uygulamasından USB sürücüsünü seç ve base.apk dosyasını aç. Kurulum otomatik değildir.</string>
+    <string name="queued_description">Sanal Android’i başlat ve Dosyalar → USB’yi aç. Tek APK için base.apk dosyasını aç. Parçalı paket için FrizLoader.apk’yı sanal sisteme yükle ve diğer APK’ları birlikte seç.</string>
     <string name="android_version">Android</string>
     <string name="android_sdk">%1$s · API %2$d</string>
     <string name="architecture">Mimari</string>

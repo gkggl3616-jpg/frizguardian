@@ -102,7 +102,7 @@ fun workspace_screen(
                 }
             }
 
-            vm_status_card {
+            vm_status_card(packages.isNotEmpty()) {
                 inspect_device()
                 check_dialog = true
             }
@@ -191,7 +191,7 @@ fun workspace_screen(
 }
 
 @Composable
-private fun vm_status_card(inspect: () -> Unit) {
+private fun vm_status_card(has_package: Boolean, inspect: () -> Unit) {
     val context = LocalContext.current
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -205,7 +205,7 @@ private fun vm_status_card(inspect: () -> Unit) {
             Text(stringResource(R.string.engine_description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { context.startActivity(android.content.Intent(context, app.friz.space.c_machine_activity::class.java)) }) {
+                Button(onClick = { context.startActivity(android.content.Intent(context, app.friz.space.c_machine_activity::class.java).putExtra("share_package", has_package)) }) {
                     Text("Android’i aç")
                 }
                 OutlinedButton(onClick = inspect, shape = RoundedCornerShape(12.dp)) {

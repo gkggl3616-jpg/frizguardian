@@ -33,6 +33,16 @@ class c_fullscreen_test {
         val menu = compose.onNodeWithContentDescription("Sanal Android menüsü")
         menu.assertIsDisplayed()
         compose.waitForIdle()
+        val automation = instrumentation.uiAutomation
+        for (attempt in 1..12) {
+            val tutorial = automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Got it")?.firstOrNull { it.packageName == "com.android.systemui" }
+            if (tutorial != null) {
+                tutorial.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                break
+            }
+            android.os.SystemClock.sleep(200)
+        }
+        android.os.SystemClock.sleep(500)
         val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         activity.openFileOutput("fullscreen.png", 0).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         compose.runOnUiThread {
@@ -47,10 +57,16 @@ class c_fullscreen_test {
         menu.performTouchInput { click() }
         compose.onNodeWithText("Durdur").assertIsDisplayed()
         compose.waitForIdle()
+        android.os.SystemClock.sleep(600)
         val controls = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         activity.openFileOutput("controls.png", 0).use { assertTrue(controls.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         controls.recycle()
         compose.onNodeWithText("Tanılama").performClick()
         compose.onNodeWithText("Oturum raporu").assertIsDisplayed()
+        compose.waitForIdle()
+        android.os.SystemClock.sleep(500)
+        val report = requireNotNull(automation.takeScreenshot())
+        activity.openFileOutput("report.png", 0).use { assertTrue(report.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        report.recycle()
     }
 }
