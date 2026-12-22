@@ -81,17 +81,17 @@ jobs:
           mkdir -p dist
           unzip -p frizspace/app/build/outputs/apk/debug/app-debug.apk lib/arm64-v8a/libfrizqemu.so | cmp - frizspace/app/src/main/jniLibs/arm64-v8a/libfrizqemu.so
           cp frizspace/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/workspace-tests.apk
-          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.6.0.apk
-          unzip -p dist/FrizSpace-0.6.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
+          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.7.0.apk
+          unzip -p dist/FrizSpace-0.7.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.5.0.apk
           cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.5.0.apk
           apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$apksigner" verify --print-certs dist/FrizSpace-0.6.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
+          "$apksigner" verify --print-certs dist/FrizSpace-0.7.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
           "$apksigner" verify --print-certs dist/FrizGuardian-0.5.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
           cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FrizSpace-0.6.0-arm64
+          name: FrizSpace-0.7.0-arm64
           path: dist/*.apk
           if-no-files-found: error
 
@@ -108,7 +108,7 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: FrizSpace-0.6.0-arm64
+          name: FrizSpace-0.7.0-arm64
           path: dist
 
       - name: Enable emulator KVM
@@ -134,7 +134,7 @@ jobs:
             adb shell settings put global window_animation_scale 1
             adb shell settings put global transition_animation_scale 1
             adb shell settings put global animator_duration_scale 1
-            adb install -r dist/FrizSpace-0.6.0.apk
+            adb install -r dist/FrizSpace-0.7.0.apk
             adb install -r -t dist/workspace-tests.apk
             adb shell am instrument -w app.friz.space.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guardian-tests.log"
             adb shell am force-stop app.friz.space
@@ -190,11 +190,11 @@ jobs:
             sleep 2
             adb exec-out screencap -p > screenshots/09-help.png
             adb shell pidof app.friz.space
-            grep -F 'OK (5 tests)' "$RUNNER_TEMP/guardian-tests.log"
+            grep -F 'OK (6 tests)' "$RUNNER_TEMP/guardian-tests.log"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: FrizSpace-0.6.0-screenshots
+          name: FrizSpace-0.7.0-screenshots
           path: screenshots/*.png
           if-no-files-found: warn

@@ -15,12 +15,12 @@ class c_guest_package_store(private val context: Context) {
     private val preferences = context.getSharedPreferences("guest_packages", Context.MODE_PRIVATE)
     private val package_manager = context.packageManager
 
-    @Synchronized
-    fun packages(): List<guest_package_t> =
+    fun packages(): List<guest_package_t> = synchronized(slot_lock) {
         preferences.all.values.mapNotNull { value ->
             val directory = (value as? String)?.let(::stored_directory) ?: return@mapNotNull null
             read_package(directory)
         }.sortedBy { it.display_name.lowercase(Locale.getDefault()) }
+    }
 
     @Suppress("DEPRECATION")
     fun installed_packages(): List<installed_package_t> {
@@ -88,8 +88,7 @@ class c_guest_package_store(private val context: Context) {
         require(copied > 0)
     }
 
-    @Synchronized
-    fun remove(package_name: String) {
+    fun remove(package_name: String) = synchronized(slot_lock) {
         val directory = preferences.getString(package_name, null)?.let(::stored_directory)
 
         if (preferences.edit().remove(package_name).commit())
@@ -99,8 +98,11 @@ class c_guest_package_store(private val context: Context) {
     fun guardian_bundled(): Boolean =
         runCatching { context.assets.open("frizguardian.apk").use { it.read() >= 0 } }.getOrDefault(false)
 
-    @Synchronized
     private fun stage(copy: (File) -> Unit): guest_package_t {
+        synchronized(slot_lock) { return stage_locked(copy) }
+    }
+
+    private fun stage_locked(copy: (File) -> Unit): guest_package_t {
         val directory = Files.createTempDirectory(root.toPath(), "package_").toFile()
         var committed = false
 
@@ -110,6 +112,7 @@ class c_guest_package_store(private val context: Context) {
             val application = read_package(directory) ?: throw IllegalArgumentException("Invalid APK")
             require(application.package_name != context.packageName && application.package_name != guardian_package)
 
+            check(preferences.all.keys.all { it == application.package_name }) { "Önce mevcut paketi kaldır." }
             val previous = preferences.getString(application.package_name, null)?.let(::stored_directory)
             check(preferences.edit().putString(application.package_name, directory.name).commit())
 
@@ -145,6 +148,7 @@ class c_guest_package_store(private val context: Context) {
     }
 
     companion object {
+        private val slot_lock = Any()
         const val guardian_package = "app.friz.guardian"
         private const val reserve_bytes = 128L * 1024 * 1024
         private const val copy_buffer_size = 64 * 1024

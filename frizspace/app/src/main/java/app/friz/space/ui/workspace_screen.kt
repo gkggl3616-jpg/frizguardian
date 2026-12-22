@@ -75,13 +75,18 @@ fun workspace_screen(
         floatingActionButtonPosition = FabPosition.Center,
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { if (!busy) add_sheet = true },
+                onClick = {
+                    if (!busy && packages.isEmpty())
+                        add_sheet = true
+                    else if (!busy)
+                        selected_package = packages.first()
+                },
                 containerColor = if (busy) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
                 contentColor = if (busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(26.dp),
-                modifier = Modifier.size(64.dp).semantics { contentDescription = add_label }
+                modifier = Modifier.size(64.dp).semantics { contentDescription = if (packages.isEmpty()) add_label else "Tek uygulama yuvası dolu. Paketi yönet" }
             ) {
-                Text("+", fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text(if (packages.isEmpty()) "+" else "1/1", fontSize = if (packages.isEmpty()) 34.sp else 17.sp, fontWeight = FontWeight.Light)
             }
         }
     ) { padding ->
@@ -140,6 +145,7 @@ fun workspace_screen(
     if (add_sheet) {
         ModalBottomSheet(onDismissRequest = { add_sheet = false }, containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Tek uygulama ekleyebilirsin. Değiştirmek için önce mevcut paketi kaldır.")
                 Text(stringResource(R.string.add_application), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
 
                 option_row(R.string.add_installed, R.string.add_installed_description) {

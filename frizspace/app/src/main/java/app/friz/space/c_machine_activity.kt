@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.friz.space.ui.frizspace_theme
+import app.friz.space.ui.live_scan
 import app.friz.space.vm.c_image_store
 import app.friz.space.vm.c_virtual_machine
 import kotlinx.coroutines.*
@@ -35,6 +36,7 @@ class c_machine_activity : ComponentActivity() {
     private var install_progress by mutableIntStateOf(0)
     private var status by mutableStateOf("")
     private var frame by mutableStateOf<Bitmap?>(null)
+    private var scanning by mutableStateOf(false)
     private var confirm by mutableStateOf(false)
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -48,6 +50,12 @@ class c_machine_activity : ComponentActivity() {
         val supported = store.engine.canExecute()
         setContent {
             frizspace_theme {
+                val current = frame
+                if (running && scanning && current != null) {
+                    BackHandler { scanning = false }
+                    live_scan(current) { scanning = false }
+                    return@frizspace_theme
+                }
                 BackHandler(enabled = running || installing) { if (running) confirm = true }
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,7 +109,10 @@ class c_machine_activity : ComponentActivity() {
                                         }
                                     })
                             }
-                            OutlinedButton(onClick = { confirm = true }) { Text("Durdur") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { scanning = true }, enabled = current != null) { Text("FrizGuardian · Alan seç") }
+                                OutlinedButton(onClick = { confirm = true }) { Text("Durdur") }
+                            }
                         } else if (!installing)
                             TextButton(onClick = { finish() }) { Text("Geri") }
                     }
@@ -157,6 +168,7 @@ class c_machine_activity : ComponentActivity() {
             } catch (exception: Exception) {
                 status = "Motor durdu veya başlatılamadı."
             } finally {
+                scanning = false
                 running = false
                 confirm = false
                 machine = null
@@ -164,6 +176,11 @@ class c_machine_activity : ComponentActivity() {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
+    }
+
+    override fun onPause() {
+        scanning = false
+        super.onPause()
     }
 
     override fun onDestroy() {

@@ -16,6 +16,16 @@ import org.junit.Test
 
 class c_workspace_test {
     @Test
+    fun live_filter() {
+        val readings = listOf("Coins 91\nXP 191", "Coins 91\nXP 191", "Coins 91")
+        val result = app.friz.guardian.ocr.ocr_result_t(readings, app.friz.guardian.ocr.c_numeric_text.candidates(readings), 3)
+        val filter = app.friz.space.ui.c_live_results
+        assertEquals(listOf("Altın · 91 · %100"), filter.matches(result, "91", 90))
+        assertTrue(filter.matches(result, "191", 90).isEmpty())
+        assertEquals("Deneyim · 191 · %66", filter.matches(result, "", 60).last())
+    }
+
+    @Test
     fun scan_all_types_and_boundaries() {
         for (type in value_type.entries) {
             val pattern = requireNotNull(type.encode("73"))
@@ -54,6 +64,9 @@ class c_workspace_test {
         assertFalse(store.installed_packages().any { it.package_name == context.packageName })
         try {
             repeat(2) { store.import_installed(name) }
+            val other = store.installed_packages().first { it.package_name != name }.package_name
+            val second = runCatching { c_guest_package_store(context).import_installed(other) }
+            assertEquals("Önce mevcut paketi kaldır.", second.exceptionOrNull()?.message)
             assertEquals(name, store.packages().single().package_name)
         } finally {
             store.remove(name)
