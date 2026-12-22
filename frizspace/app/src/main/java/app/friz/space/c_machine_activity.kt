@@ -53,7 +53,6 @@ class c_machine_activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
-        window.insetsController?.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         ready = store.ready()
         val supported = store.engine.canExecute()
         setContent {
@@ -174,8 +173,12 @@ class c_machine_activity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus)
-            window.insetsController?.hide(WindowInsets.Type.systemBars())
+        if (!hasFocus)
+            return
+
+        val controller = window.decorView.windowInsetsController ?: return
+        controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsets.Type.systemBars())
     }
 
     override fun onPause() {

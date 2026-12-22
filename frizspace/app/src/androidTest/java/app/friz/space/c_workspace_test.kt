@@ -54,6 +54,16 @@ class c_workspace_test {
             }
             instrumentation.waitForIdleSync()
             val screenshot = instrumentation.uiAutomation
+            val deadline = android.os.SystemClock.elapsedRealtime() + 8000
+            var hidden = false
+            while (!hidden && android.os.SystemClock.elapsedRealtime() < deadline) {
+                instrumentation.runOnMainSync {
+                    val insets = activity.window.decorView.rootWindowInsets
+                    hidden = activity.hasWindowFocus() && insets != null && !insets.isVisible(WindowInsets.Type.statusBars()) && !insets.isVisible(WindowInsets.Type.navigationBars())
+                }
+                android.os.SystemClock.sleep(100)
+            }
+            assertTrue(hidden)
             screenshot.waitForIdle(500, 10000)
             instrumentation.runOnMainSync {
                 val insets = activity.window.decorView.rootWindowInsets
