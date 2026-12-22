@@ -6,7 +6,7 @@
     <string name="profile_personal">Kişisel alan</string>
     <string name="profile_work">Çalışma alanı</string>
     <string name="profile_setup_title">Ayrı bir çalışma alanı</string>
-    <string name="profile_setup_description">Android tarafından izole edilen bir çalışma profili oluştur. Uygulamaların ve verilerin kişisel alanından ayrı tutulur.</string>
+    <string name="profile_setup_description">Android tarafından izole edilen bir çalışma profili oluştur. FrizGuardian bu profile kurulacak; uygulamaların ve verilerin kişisel alanından ayrı tutulur.</string>
     <string name="profile_setup">Çalışma profili oluştur</string>
     <string name="profile_open_title">Çalışma alanın hazır</string>
     <string name="profile_open_description">Ayrı profildeki uygulamalarını açmak veya APK yüklemek için çalışma alanına geç.</string>
@@ -15,12 +15,11 @@
     <string name="profile_unavailable_description">Cihaz bu kurulumu desteklemiyor olabilir. Mevcut bir çalışma profili ya da cihaz yöneticisi de kurulumu engelleyebilir.</string>
     <string name="profile_paused_hint">Profil duraklatılmışsa Android hızlı ayarlarından çalışma profilini etkinleştir.</string>
     <string name="profile_owned_description">FrizSpace tarafından yönetilen Android çalışma profili.</string>
-    <string name="profile_existing_description">Mevcut Android çalışma profili.</string>
     <string name="import_apk">APK içe aktar</string>
     <string name="applications">Uygulamalar</string>
     <string name="application_count">%1$d uygulama</string>
     <string name="search_applications">Uygulama adı veya paket ara</string>
-    <string name="no_applications">Bu profilde başlatılabilir uygulama bulunamadı.</string>
+    <string name="no_applications">FrizSpace üzerinden içe aktarılan başlatılabilir uygulama bulunamadı.</string>
     <string name="no_search_results">Aramaya uygun uygulama bulunamadı.</string>
     <string name="refresh">Yenile</string>
     <string name="install_permission_required">Android ayarlarında APK yükleme izni ver; ardından tekrar APK içe aktar.</string>
@@ -31,4 +30,13 @@
     <string name="error_refresh">Çalışma alanı bilgileri alınamadı.</string>
     <string name="error_settings">APK yükleme izni ekranı açılamadı.</string>
     <string name="isolation_notice">Profil yalıtımı root erişimi vermez.</string>
+    <string name="guardian_open">FrizGuardian’ı aç</string>
+    <string name="guardian_install">FrizGuardian’ı kur</string>
+    <string name="guardian_installing">FrizGuardian kuruluyor</string>
+    <string name="guardian_install_error">Birlikte paketlenen FrizGuardian APK’sı kurulamadı. Yeniden dene.</string>
+    <string name="guardian_install_complete">FrizGuardian kuruldu.</string>
+    <string name="import_installing">APK hazırlanıyor</string>
+    <string name="import_install_complete">Uygulama çalışma alanına eklendi.</string>
+    <string name="import_install_error">APK yüklenemedi veya iptal edildi.</string>
+    <string name="guardian_description">Yalnızca FrizSpace üzerinden içe aktarılan uygulamalar.</string>
 </resources>

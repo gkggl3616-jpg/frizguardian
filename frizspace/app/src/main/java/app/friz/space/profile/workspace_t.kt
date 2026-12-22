@@ -20,6 +20,7 @@ data class application_t(
 
 data class workspace_t(
     val mode: workspace_mode = workspace_mode.loading,
-    val owned: Boolean = false,
-    val applications: List<application_t> = emptyList()
+    val applications: List<application_t> = emptyList(),
+    val guardian_installed: Boolean = false,
+    val guardian_pending: Boolean = false
 )

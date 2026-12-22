@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import app.friz.space.profile.application_t
 import app.friz.space.profile.c_apk_importer
+import app.friz.space.profile.c_import_registry
 import app.friz.space.profile.c_workspace_manager
 import app.friz.space.profile.workspace_mode
 import app.friz.space.profile.workspace_t
@@ -28,9 +29,11 @@ import kotlinx.coroutines.withContext
 class c_main_activity : ComponentActivity() {
     private val workspace_manager by lazy { c_workspace_manager(this) }
     private val apk_importer by lazy { c_apk_importer(this) }
+    private val registry by lazy { c_import_registry(this) }
 
     private var workspace by mutableStateOf(workspace_t())
     private var message by mutableStateOf<String?>(null)
+    private var installing by mutableStateOf(false)
     private var refresh_job: Job? = null
 
     private val provision_profile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -48,7 +51,8 @@ class c_main_activity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             frizspace_theme {
-                frizspace_screen(workspace, message, ::create_profile, ::open_profile, ::import_apk, ::launch_application, ::refresh_workspace) {
+                frizspace_screen(workspace, message, installing, ::create_profile, ::open_profile, ::import_apk, ::open_guardian,
+                    ::launch_application, ::refresh_workspace) {
                     message = null
                 }
             }
@@ -65,9 +69,12 @@ class c_main_activity : ComponentActivity() {
         refresh_job = lifecycleScope.launch {
             try {
                 workspace = withContext(Dispatchers.IO) { workspace_manager.snapshot() }
+
+                if (workspace.mode == workspace_mode.managed && !workspace.guardian_installed && !workspace.guardian_pending && !registry.guardian_attempted())
+                    install_guardian()
             } catch (exception: CancellationException) {
                 throw exception
-            } catch (exception: SecurityException) {
+            } catch (exception: RuntimeException) {
                 workspace = workspace_t(workspace_mode.unavailable)
                 message = getString(R.string.error_refresh)
             }
@@ -91,7 +98,7 @@ class c_main_activity : ComponentActivity() {
     }
 
     private fun import_apk() {
-        if (workspace.mode != workspace_mode.managed)
+        if (workspace.mode != workspace_mode.managed || installing)
             return
 
         if (!apk_importer.can_install()) {
@@ -108,22 +115,61 @@ class c_main_activity : ComponentActivity() {
     }
 
     private fun install_apk(package_uri: Uri) {
-        if (package_uri.scheme != "content") {
-            message = getString(R.string.error_install_apk)
+        run_installation(R.string.import_install_error) { apk_importer.import_apk(package_uri) }
+    }
+
+    private fun install_guardian() {
+        if (workspace.guardian_installed || workspace.guardian_pending)
+            return
+
+        run_installation(R.string.guardian_install_error) { apk_importer.install_guardian() }
+    }
+
+    private fun open_guardian() {
+        if (workspace.mode != workspace_mode.managed)
+            return
+
+        if (!workspace.guardian_installed) {
+            install_guardian()
             return
         }
 
-        with_system_activity(R.string.error_install_apk) {
-            startActivity(apk_importer.installation_intent(package_uri))
+        with_system_activity(R.string.error_launch_application) {
+            val launch_intent = apk_importer.guardian_launch_intent()
+
+            if (launch_intent != null)
+                startActivity(launch_intent)
+            else
+                message = getString(R.string.error_launch_application)
         }
     }
 
     private fun launch_application(application: application_t) {
-        if (workspace.mode != workspace_mode.managed)
+        if (workspace.mode != workspace_mode.managed || application !in workspace.applications)
             return
 
         with_system_activity(R.string.error_launch_application) {
             startActivity(workspace_manager.launch_intent(application))
+        }
+    }
+
+    private fun run_installation(error_message: Int, installer: () -> Unit) {
+        if (workspace.mode != workspace_mode.managed || installing)
+            return
+
+        installing = true
+
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { installer() }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                message = getString(error_message)
+            } finally {
+                installing = false
+                refresh_workspace()
+            }
         }
     }
 

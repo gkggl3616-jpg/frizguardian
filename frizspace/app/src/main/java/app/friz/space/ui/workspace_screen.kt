@@ -27,9 +27,11 @@ import app.friz.space.profile.workspace_t
 fun frizspace_screen(
     workspace: workspace_t,
     message: String?,
+    installing: Boolean,
     create_profile: () -> Unit,
     open_profile: () -> Unit,
     import_apk: () -> Unit,
+    open_guardian: () -> Unit,
     launch_application: (application_t) -> Unit,
     refresh_workspace: () -> Unit,
     clear_message: () -> Unit
@@ -78,7 +80,9 @@ fun frizspace_screen(
                     workspace,
                     search_query,
                     { search_query = it },
+                    installing,
                     import_apk,
+                    open_guardian,
                     launch_application
                 )
             }
@@ -139,7 +143,9 @@ private fun application_list(
     workspace: workspace_t,
     search_query: String,
     update_query: (String) -> Unit,
+    installing: Boolean,
     import_apk: () -> Unit,
+    open_guardian: () -> Unit,
     launch_application: (application_t) -> Unit
 ) {
     val visible_applications = remember(workspace.applications, search_query) {
@@ -165,15 +171,33 @@ private fun application_list(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.profile_work), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(
-                            stringResource(if (workspace.owned) R.string.profile_owned_description else R.string.profile_existing_description),
+                            stringResource(R.string.profile_owned_description),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
 
-                Button(onClick = import_apk, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.import_apk))
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("FrizGuardian", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.guardian_description), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+
+                        Button(onClick = open_guardian, enabled = !installing && !workspace.guardian_pending, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(when {
+                                workspace.guardian_installed -> R.string.guardian_open
+                                workspace.guardian_pending -> R.string.guardian_installing
+                                else -> R.string.guardian_install
+                            }))
+                        }
+                    }
+                }
+
+                Button(onClick = import_apk, enabled = !installing, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (installing) R.string.import_installing else R.string.import_apk))
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

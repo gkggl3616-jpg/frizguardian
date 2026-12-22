@@ -16,10 +16,18 @@ class c_workspace_manager(private val context: Context) {
     private val user_manager = context.getSystemService(UserManager::class.java)
     private val cross_profile_apps = context.getSystemService(CrossProfileApps::class.java)
     private val package_manager = context.packageManager
+    private val registry = c_import_registry(context)
+    private val apk_importer = c_apk_importer(context)
 
     fun snapshot(): workspace_t {
-        if (user_manager?.isManagedProfile == true)
-            return workspace_t(workspace_mode.managed, policy_manager?.isProfileOwnerApp(context.packageName) == true, applications())
+        if (user_manager?.isManagedProfile == true) {
+            val owned = policy_manager?.isProfileOwnerApp(context.packageName) == true
+
+            if (!owned)
+                return workspace_t(workspace_mode.unavailable)
+
+            return workspace_t(workspace_mode.managed, applications(), apk_importer.guardian_installed(), apk_importer.guardian_pending())
+        }
 
         if (!cross_profile_apps?.targetUserProfiles.isNullOrEmpty())
             return workspace_t(workspace_mode.personal)
@@ -60,7 +68,10 @@ class c_workspace_manager(private val context: Context) {
         else
             package_manager.queryIntentActivities(launcher_intent, 0)
 
+        val imported = registry.packages()
+
         return resolve_results.asSequence()
+            .filter { it.activityInfo.packageName in imported }
             .filter { it.activityInfo.enabled && it.activityInfo.applicationInfo.enabled && it.activityInfo.packageName != context.packageName }
             .map {
                 val component_name = ComponentName(it.activityInfo.packageName, it.activityInfo.name)

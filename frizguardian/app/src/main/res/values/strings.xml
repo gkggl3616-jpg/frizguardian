@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FrizGuardian</string>
+    <string name="only_frizspace">FrizGuardian yalnızca FrizSpace çalışma profilinde çalışır.</string>
+    <string name="loading">Uygulamalar yükleniyor</string>
+    <string name="refresh">Yenile</string>
+    <string name="catalog_title">İçe aktarılan uygulamalar</string>
+    <string name="no_apps">FrizSpace üzerinden bir APK içe aktar.</string>
+    <string name="catalog_error">FrizSpace uygulama listesi okunamadı.</string>
+    <string name="back">Geri</string>
+    <string name="version">Sürüm: %1$s</string>
+    <string name="package_name">Paket adı</string>
+    <string name="diagnostics_title">Yetkili veri analizi</string>
+    <string name="diagnostics_description">Yalnızca uygulamanın Friz SDK üzerinden açıkça paylaştığı salt okunur veriler taranabilir.</string>
+    <string name="read_snapshot">Veriyi oku</string>
+    <string name="snapshot_unavailable">Bu uygulama erişilebilir bir Friz SDK sağlayıcısı sunmuyor.</string>
+    <string name="snapshot_size">%1$d baytlık veri alındı.</string>
+    <string name="search_int32">32 bit tam sayı</string>
+    <string name="search_value">Aranacak değer</string>
+    <string name="search">Tara</string>
+    <string name="invalid_value">Geçerli bir 32 bit tam sayı gir.</string>
+    <string name="match_count">%1$d eşleşme</string>
+    <string name="match_value">%1$d. bayt</string>
+    <string name="showing_first">İlk %1$d eşleşme gösteriliyor.</string>
+</resources>
