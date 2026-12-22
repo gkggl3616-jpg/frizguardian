@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FrizSpace</string>
+    <string name="admin_description">Android çalışma profilini kurar ve etkinleştirir.</string>
+    <string name="profile_name">FrizSpace</string>
+    <string name="profile_personal">Kişisel alan</string>
+    <string name="profile_work">Çalışma alanı</string>
+    <string name="profile_setup_title">Ayrı bir çalışma alanı</string>
+    <string name="profile_setup_description">Android tarafından izole edilen bir çalışma profili oluştur. Uygulamaların ve verilerin kişisel alanından ayrı tutulur.</string>
+    <string name="profile_setup">Çalışma profili oluştur</string>
+    <string name="profile_open_title">Çalışma alanın hazır</string>
+    <string name="profile_open_description">Ayrı profildeki uygulamalarını açmak veya APK yüklemek için çalışma alanına geç.</string>
+    <string name="profile_open">Çalışma alanını aç</string>
+    <string name="profile_unavailable">Çalışma profili kullanılamıyor</string>
+    <string name="profile_unavailable_description">Cihaz bu kurulumu desteklemiyor olabilir. Mevcut bir çalışma profili ya da cihaz yöneticisi de kurulumu engelleyebilir.</string>
+    <string name="profile_paused_hint">Profil duraklatılmışsa Android hızlı ayarlarından çalışma profilini etkinleştir.</string>
+    <string name="profile_owned_description">FrizSpace tarafından yönetilen Android çalışma profili.</string>
+    <string name="profile_existing_description">Mevcut Android çalışma profili.</string>
+    <string name="import_apk">APK içe aktar</string>
+    <string name="applications">Uygulamalar</string>
+    <string name="application_count">%1$d uygulama</string>
+    <string name="search_applications">Uygulama adı veya paket ara</string>
+    <string name="no_applications">Bu profilde başlatılabilir uygulama bulunamadı.</string>
+    <string name="no_search_results">Aramaya uygun uygulama bulunamadı.</string>
+    <string name="refresh">Yenile</string>
+    <string name="install_permission_required">Android ayarlarında APK yükleme izni ver; ardından tekrar APK içe aktar.</string>
+    <string name="error_provisioning">Çalışma profili kurulumu başlatılamadı.</string>
+    <string name="error_open_profile">Çalışma profili açılamadı. Profilin etkin olduğundan emin ol.</string>
+    <string name="error_launch_application">Uygulama başlatılamadı.</string>
+    <string name="error_install_apk">APK yükleme ekranı açılamadı.</string>
+    <string name="error_refresh">Çalışma alanı bilgileri alınamadı.</string>
+    <string name="error_settings">APK yükleme izni ekranı açılamadı.</string>
+    <string name="isolation_notice">Profil yalıtımı root erişimi vermez.</string>
+</resources>

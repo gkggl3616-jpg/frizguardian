@@ -1,0 +1,25 @@
+package app.friz.space.profile
+
+import android.content.ComponentName
+
+enum class workspace_mode {
+    loading,
+    setup,
+    personal,
+    managed,
+    unavailable
+}
+
+data class application_t(
+    val display_name: String,
+    val component_name: ComponentName
+) {
+    val package_name: String
+        get() = component_name.packageName
+}
+
+data class workspace_t(
+    val mode: workspace_mode = workspace_mode.loading,
+    val owned: Boolean = false,
+    val applications: List<application_t> = emptyList()
+)
