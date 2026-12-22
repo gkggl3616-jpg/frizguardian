@@ -14,11 +14,20 @@ android {
         applicationId = "app.friz.space"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))
+
+    signingConfigs.getByName("debug") {
+        System.getenv("FRIZ_SIGNING_FILE")?.let { signing_file ->
+            storeFile = file(signing_file)
+            storePassword = requireNotNull(System.getenv("FRIZ_SIGNING_STORE_PASSWORD"))
+            keyAlias = requireNotNull(System.getenv("FRIZ_SIGNING_KEY_ALIAS"))
+            keyPassword = requireNotNull(System.getenv("FRIZ_SIGNING_KEY_PASSWORD"))
+        }
+    }
 
     buildFeatures {
         compose = true

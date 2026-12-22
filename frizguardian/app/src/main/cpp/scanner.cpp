@@ -1,20 +1,24 @@
 #include <jni.h>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <vector>
 
 extern "C" JNIEXPORT jintArray JNICALL
-Java_app_friz_guardian_scanner_c_1native_1scanner_scan_1int32(JNIEnv* environment, jobject, jbyteArray snapshot, jint value) {
-    if (!snapshot)
+Java_app_friz_guardian_scanner_c_1native_1scanner_scan(JNIEnv* environment, jobject, jbyteArray snapshot, jbyteArray value) {
+    if (!snapshot || !value)
         return environment->NewIntArray(0);
 
     const jsize length = environment->GetArrayLength(snapshot);
-    const jsize width = static_cast<jsize>(sizeof(std::int32_t));
+    const jsize width = environment->GetArrayLength(value);
 
-    if (length < width)
+    if (width <= 0 || width > static_cast<jsize>(sizeof(std::uint64_t)) || length < width)
         return environment->NewIntArray(0);
 
+    std::array<jbyte, sizeof(std::uint64_t)> pattern = {};
     std::vector<jbyte> bytes(length);
+
+    environment->GetByteArrayRegion(value, 0, width, pattern.data());
     environment->GetByteArrayRegion(snapshot, 0, length, bytes.data());
 
     if (environment->ExceptionCheck())
@@ -23,10 +27,7 @@ Java_app_friz_guardian_scanner_c_1native_1scanner_scan_1int32(JNIEnv* environmen
     std::vector<jint> matches;
 
     for (jsize position = 0; position <= length - width; ++position) {
-        std::int32_t candidate = 0;
-        std::memcpy(&candidate, bytes.data() + position, sizeof(candidate));
-
-        if (candidate == value)
+        if (std::memcmp(bytes.data() + position, pattern.data(), static_cast<std::size_t>(width)) == 0)
             matches.push_back(position);
     }
 

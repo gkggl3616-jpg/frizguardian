@@ -5,5 +5,5 @@ object c_native_scanner {
         System.loadLibrary("frizscan")
     }
 
-    external fun scan_int32(snapshot: ByteArray, value: Int): IntArray
+    external fun scan(snapshot: ByteArray, value: ByteArray): IntArray
 }

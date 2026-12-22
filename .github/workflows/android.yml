@@ -1,0 +1,73 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'frizspace/**'
+      - 'frizguardian/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Install Android SDK
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018'
+
+      - name: Configure optional persistent signing
+        env:
+          FRIZ_SIGNING_KEYSTORE: ${{ secrets.FRIZ_SIGNING_KEYSTORE }}
+        run: |
+          if [ -n "$FRIZ_SIGNING_KEYSTORE" ]; then
+            keyfile="$RUNNER_TEMP/friz.jks"
+            printf '%s' "$FRIZ_SIGNING_KEYSTORE" | base64 --decode > "$keyfile"
+            chmod 600 "$keyfile"
+            printf 'FRIZ_SIGNING_FILE=%s\n' "$keyfile" >> "$GITHUB_ENV"
+          fi
+
+      - name: Test and build bundled APK
+        env:
+          FRIZ_SIGNING_STORE_PASSWORD: ${{ secrets.FRIZ_SIGNING_STORE_PASSWORD }}
+          FRIZ_SIGNING_KEY_ALIAS: ${{ secrets.FRIZ_SIGNING_KEY_ALIAS }}
+          FRIZ_SIGNING_KEY_PASSWORD: ${{ secrets.FRIZ_SIGNING_KEY_PASSWORD }}
+        run: |
+          gradle -p frizguardian :app:testDebugUnitTest --no-daemon
+          gradle -p frizspace :app:assembleDebug --no-daemon
+
+      - name: Verify bundled APK
+        run: |
+          mkdir -p dist
+          cp frizspace/app/build/outputs/apk/debug/app-debug.apk dist/FrizSpace-0.2.0.apk
+          unzip -p dist/FrizSpace-0.2.0.apk assets/frizguardian.apk > dist/FrizGuardian-0.2.0.apk
+          cmp frizguardian/app/build/outputs/apk/debug/app-debug.apk dist/FrizGuardian-0.2.0.apk
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$apksigner" verify --print-certs dist/FrizSpace-0.2.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/space-cert"
+          "$apksigner" verify --print-certs dist/FrizGuardian-0.2.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
+          cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrizSpace-0.2.0-arm64
+          path: dist/*.apk
+          if-no-files-found: error

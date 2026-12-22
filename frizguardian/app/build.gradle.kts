@@ -15,8 +15,8 @@ android {
         applicationId = "app.friz.guardian"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -26,6 +26,15 @@ android {
             ndkBuild {
                 arguments += "NDK_APPLICATION_MK=${file("src/main/cpp/Application.mk").absolutePath}"
             }
+        }
+    }
+
+    signingConfigs.getByName("debug") {
+        System.getenv("FRIZ_SIGNING_FILE")?.let { signing_file ->
+            storeFile = file(signing_file)
+            storePassword = requireNotNull(System.getenv("FRIZ_SIGNING_STORE_PASSWORD"))
+            keyAlias = requireNotNull(System.getenv("FRIZ_SIGNING_KEY_ALIAS"))
+            keyPassword = requireNotNull(System.getenv("FRIZ_SIGNING_KEY_PASSWORD"))
         }
     }
 
@@ -53,9 +62,12 @@ kotlin {
 
 dependencies {
     implementation(project(":sdk"))
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
     implementation("androidx.compose.ui:ui:1.8.2")
     implementation("androidx.compose.foundation:foundation:1.8.2")
     implementation("androidx.compose.material3:material3:1.3.2")
+    testImplementation("junit:junit:4.13.2")
 }

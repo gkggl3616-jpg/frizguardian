@@ -6,7 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.friz.guardian.R
 import app.friz.guardian.catalog.application_t
+import app.friz.guardian.scanner.value_type
 
 private const val visible_matches = 100
 
@@ -27,6 +28,7 @@ fun frizguardian_screen(
     snapshot_size: Int?,
     matches: IntArray?,
     value: String,
+    selected_type: value_type,
     message: String?,
     reading: Boolean,
     refresh: () -> Unit,
@@ -34,6 +36,8 @@ fun frizguardian_screen(
     clear_selection: () -> Unit,
     read_snapshot: () -> Unit,
     scan: () -> Unit,
+    pick_image: () -> Unit,
+    set_type: (value_type) -> Unit,
     update_value: (String) -> Unit
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -50,15 +54,17 @@ fun frizguardian_screen(
             when {
                 authorized == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 authorized != true -> Text(message ?: stringResource(R.string.only_frizspace), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                selected == null -> catalog_list(applications, select_application)
-                else -> diagnostic_screen(selected, snapshot_size, matches, value, message, reading, read_snapshot, scan, update_value)
+                selected == null -> catalog_list(applications, select_application, selected_type, set_type)
+                else -> diagnostic_screen(selected, snapshot_size, matches, value, selected_type, message, reading, read_snapshot, scan, pick_image, set_type, update_value)
             }
         }
     }
 }
 
 @Composable
-private fun catalog_list(applications: List<application_t>, select_application: (application_t) -> Unit) {
+private fun catalog_list(applications: List<application_t>, select_application: (application_t) -> Unit, selected_type: value_type, set_type: (value_type) -> Unit) {
+    var show_types by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -66,6 +72,15 @@ private fun catalog_list(applications: List<application_t>, select_application: 
     ) {
         item {
             Text(stringResource(R.string.catalog_title), style = MaterialTheme.typography.titleLarge)
+        }
+
+        item {
+            TextButton(onClick = { show_types = !show_types }) {
+                Text(stringResource(if (show_types) R.string.close else R.string.data_types))
+            }
+
+            if (show_types)
+                data_type_picker(selected_type, set_type)
         }
 
         if (applications.isEmpty())
@@ -93,10 +108,13 @@ private fun diagnostic_screen(
     snapshot_size: Int?,
     matches: IntArray?,
     value: String,
+    selected_type: value_type,
     message: String?,
     reading: Boolean,
     read_snapshot: () -> Unit,
     scan: () -> Unit,
+    pick_image: () -> Unit,
+    set_type: (value_type) -> Unit,
     update_value: (String) -> Unit
 ) {
     LazyColumn(
@@ -122,10 +140,19 @@ private fun diagnostic_screen(
                     Text(stringResource(R.string.read_snapshot))
                 }
 
+                OutlinedButton(onClick = pick_image, enabled = !reading, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.screen_reader))
+                }
+
+                Text(stringResource(R.string.screen_reader_description), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+
+                data_type_picker(selected_type, set_type, !reading)
+
+                OutlinedTextField(value = value, onValueChange = update_value, enabled = !reading, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(selected_type.label) }, placeholder = { Text(stringResource(R.string.search_value)) }, singleLine = true)
+
                 if (snapshot_size != null) {
                     Text(stringResource(R.string.snapshot_size, snapshot_size))
-                    OutlinedTextField(value = value, onValueChange = update_value, enabled = !reading, modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.search_int32)) }, placeholder = { Text(stringResource(R.string.search_value)) }, singleLine = true)
                     Button(onClick = scan, enabled = !reading, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.search))
                     }
