@@ -1,6 +1,5 @@
 package app.friz.guardian.sdk
 
-import android.app.admin.DevicePolicyManager
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.pm.PackageManager
@@ -8,7 +7,6 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Binder
-import android.os.UserManager
 
 abstract class c_diagnostics_provider : ContentProvider() {
     protected abstract fun capture_snapshot(): ByteArray?
@@ -38,13 +36,8 @@ abstract class c_diagnostics_provider : ContentProvider() {
 
     private fun verify_caller() {
         val owner = requireNotNull(context)
-        val user_manager = owner.getSystemService(UserManager::class.java)
-        val policy_manager = owner.getSystemService(DevicePolicyManager::class.java)
         val package_manager = owner.packageManager
         val calling_packages = package_manager.getPackagesForUid(Binder.getCallingUid()).orEmpty()
-
-        if (user_manager?.isManagedProfile != true || policy_manager?.isProfileOwnerApp(diagnostics_t.space_package) != true)
-            throw SecurityException("FrizSpace profile required")
 
         if (diagnostics_t.guardian_package !in calling_packages)
             throw SecurityException("FrizGuardian required")
@@ -52,7 +45,7 @@ abstract class c_diagnostics_provider : ContentProvider() {
         if (owner.checkCallingPermission(diagnostics_t.permission) != PackageManager.PERMISSION_GRANTED)
             throw SecurityException("Diagnostics permission required")
 
-        if (package_manager.checkSignatures(diagnostics_t.guardian_package, diagnostics_t.space_package) != PackageManager.SIGNATURE_MATCH)
+        if (package_manager.checkSignatures(diagnostics_t.guardian_package, diagnostics_t.guest_runtime_package) != PackageManager.SIGNATURE_MATCH)
             throw SecurityException("Friz signature required")
     }
 }

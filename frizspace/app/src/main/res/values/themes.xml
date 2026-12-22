@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.FrizSpace" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#101217</item>
-        <item name="android:colorAccent">#8BE0C9</item>
+        <item name="android:windowBackground">#090E17</item>
+        <item name="android:colorAccent">#6CE5D4</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

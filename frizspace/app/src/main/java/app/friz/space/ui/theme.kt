@@ -6,17 +6,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val frizspace_colors = darkColorScheme(
-    primary = Color(0xff8be0c9),
-    onPrimary = Color(0xff00382e),
-    primaryContainer = Color(0xff18493f),
-    onPrimaryContainer = Color(0xffb0f5e3),
-    background = Color(0xff101217),
-    onBackground = Color(0xffe2e5ed),
-    surface = Color(0xff181b22),
-    onSurface = Color(0xffe2e5ed),
-    surfaceVariant = Color(0xff242832),
-    onSurfaceVariant = Color(0xffaeb6c4),
-    outline = Color(0xff404752),
+    primary = Color(0xff6ce5d4),
+    onPrimary = Color(0xff042b28),
+    primaryContainer = Color(0xff163b3e),
+    onPrimaryContainer = Color(0xffbcf6e9),
+    background = Color(0xff090e17),
+    onBackground = Color(0xffedf2fa),
+    surface = Color(0xff121b29),
+    onSurface = Color(0xffedf2fa),
+    surfaceVariant = Color(0xff192536),
+    onSurfaceVariant = Color(0xffa6b7cb),
+    outline = Color(0xff35485f),
     error = Color(0xffffb4ab)
 )
 

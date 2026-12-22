@@ -1,22 +1,20 @@
 package app.friz.guardian.catalog
 
-import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.UserManager
 import app.friz.guardian.sdk.diagnostics_t
 import java.util.Locale
 
 class c_catalog(private val context: Context) {
     private val package_manager = context.packageManager
-    private val policy_manager = context.getSystemService(DevicePolicyManager::class.java)
-    private val user_manager = context.getSystemService(UserManager::class.java)
+    fun authorized(): Boolean {
+        val provider = package_manager.resolveContentProvider(diagnostics_t.catalog_authority, 0) ?: return false
 
-    fun authorized(): Boolean =
-        user_manager?.isManagedProfile == true &&
-            policy_manager?.isProfileOwnerApp(diagnostics_t.space_package) == true &&
-            package_manager.checkSignatures(context.packageName, diagnostics_t.space_package) == PackageManager.SIGNATURE_MATCH
+        return provider.packageName == diagnostics_t.guest_runtime_package &&
+            provider.exported && provider.readPermission == diagnostics_t.catalog_permission &&
+            package_manager.checkSignatures(context.packageName, diagnostics_t.guest_runtime_package) == PackageManager.SIGNATURE_MATCH
+    }
 
     @Suppress("DEPRECATION")
     fun applications(): List<application_t> {
@@ -64,7 +62,7 @@ class c_catalog(private val context: Context) {
     }
 
     private fun imported_packages(): Set<String> {
-        val uri = Uri.parse("content://app.friz.space.imported/packages")
+        val uri = Uri.Builder().scheme("content").authority(diagnostics_t.catalog_authority).appendPath("packages").build()
 
         return context.contentResolver.query(uri, arrayOf("package_name"), null, null, null)?.use { cursor ->
             buildSet {

@@ -9,13 +9,30 @@ plugins {
 android {
     namespace = "app.friz.space"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "app.friz.space"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+
+        externalNativeBuild {
+            ndkBuild {
+                arguments += "NDK_APPLICATION_MK=${file("src/main/cpp/Application.mk").absolutePath}"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/cpp/Android.mk")
+        }
     }
 
     sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/frizguardian/debug/assets"))

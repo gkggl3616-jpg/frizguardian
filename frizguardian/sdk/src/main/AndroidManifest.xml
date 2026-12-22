@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <package android:name="app.friz.guardian" />
-        <package android:name="app.friz.space" />
+        <package android:name="app.friz.guest.runtime" />
     </queries>
 </manifest>

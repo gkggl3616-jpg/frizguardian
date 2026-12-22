@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FrizGuardian</string>
-    <string name="only_frizspace">FrizGuardian yalnızca FrizSpace çalışma profilinde çalışır.</string>
+    <string name="only_frizspace">FrizGuardian yalnızca FrizSpace misafir Android sistemi hazır olduğunda çalışır.</string>
     <string name="loading">Uygulamalar yükleniyor</string>
     <string name="refresh">Yenile</string>
     <string name="catalog_title">İçe aktarılan uygulamalar</string>
