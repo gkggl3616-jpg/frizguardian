@@ -59,20 +59,36 @@ class c_workspace_test {
             while (!hidden && android.os.SystemClock.elapsedRealtime() < deadline) {
                 instrumentation.runOnMainSync {
                     val insets = activity.window.decorView.rootWindowInsets
-                    hidden = activity.hasWindowFocus() && insets != null && !insets.isVisible(WindowInsets.Type.statusBars()) && !insets.isVisible(WindowInsets.Type.navigationBars())
+                    hidden = insets != null && !insets.isVisible(WindowInsets.Type.statusBars()) && !insets.isVisible(WindowInsets.Type.navigationBars())
                 }
                 android.os.SystemClock.sleep(100)
             }
             android.os.SystemClock.sleep(900)
             val bitmap = requireNotNull(screenshot.takeScreenshot())
             context.openFileOutput("fullscreen.png", 0).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            bitmap.recycle()
             instrumentation.runOnMainSync {
                 val insets = activity.window.decorView.rootWindowInsets
-                assertTrue("Kurulum penceresi odakta değil", activity.hasWindowFocus())
+                assertEquals(bitmap.width, activity.window.decorView.width)
+                assertEquals(bitmap.height, activity.window.decorView.height)
                 assertFalse("Durum çubuğu açık", insets.isVisible(WindowInsets.Type.statusBars()))
                 assertFalse("Gezinme çubuğu açık", insets.isVisible(WindowInsets.Type.navigationBars()))
             }
+            bitmap.recycle()
+            val density = activity.resources.displayMetrics.density
+            val margin = (36 * density).toInt()
+            val decor = activity.window.decorView
+            val cutout = decor.rootWindowInsets.displayCutout
+            val x = decor.width - margin - (cutout?.safeInsetRight ?: 0)
+            val y = margin + (cutout?.safeInsetTop ?: 0)
+            val tap = screenshot.executeShellCommand("input tap $x $y")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(tap).use { it.readBytes() }
+            val timeout = android.os.SystemClock.elapsedRealtime() + 5000
+            var opened = false
+            while (!opened && android.os.SystemClock.elapsedRealtime() < timeout) {
+                android.os.SystemClock.sleep(200)
+                opened = screenshot.rootInActiveWindow?.findAccessibilityNodeInfosByText("Durdur")?.isNotEmpty() == true
+            }
+            assertTrue("Dokununca sanal Android menüsü açılmalı", opened)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

@@ -52,6 +52,9 @@ class c_machine_activity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
         window.setDecorFitsSystemWindows(false)
         window.decorView.post { enter_fullscreen() }
         ready = store.ready()
