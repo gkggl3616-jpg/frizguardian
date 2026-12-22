@@ -91,6 +91,11 @@ jobs:
           "$apksigner" verify --print-certs dist/FrizGuardian-0.5.0.apk | grep 'Signer #1 certificate SHA-256 digest:' > "$RUNNER_TEMP/guardian-cert"
           cmp "$RUNNER_TEMP/space-cert" "$RUNNER_TEMP/guardian-cert"
 
+      - name: Sign disposable release copy for emulator
+        run: |
+          keytool -genkeypair -alias installcheck -keystore "$RUNNER_TEMP/installcheck.p12" -keyalg RSA -validity 2 -storepass installcheck -dname CN=InstallCheck
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/installcheck.p12" --ks-pass pass:installcheck --out dist/mobile-check.apk dist/mobile-unsigned.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: FrizSpace-0.8.0-arm64
@@ -146,6 +151,10 @@ jobs:
             adb shell settings put global transition_animation_scale 1
             adb shell settings put global animator_duration_scale 1
             if [ -f previous/FrizSpace-0.7.0.apk ]; then echo "aa833cd5146740f024c0d3dd9195b7a7821eae8c178073985c948ed0f944fcbb  previous/FrizSpace-0.7.0.apk" | sha256sum -c - && adb install previous/FrizSpace-0.7.0.apk; fi
+            adb install dist/mobile-check.apk
+            adb shell am start -W -n app.friz.space.mobile/app.friz.space.c_main_activity
+            adb shell pidof app.friz.space.mobile
+            adb uninstall app.friz.space.mobile
             adb install -r dist/FrizSpace-0.8.0.apk
             if [ -f previous/FrizSpace-0.7.0.apk ]; then adb shell pm path app.friz.space && adb shell pm path app.friz.space.mobile; fi
             adb install -r -t dist/workspace-tests.apk

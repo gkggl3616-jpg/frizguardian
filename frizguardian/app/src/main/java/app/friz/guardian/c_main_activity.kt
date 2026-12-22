@@ -39,6 +39,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 open class c_main_activity : ComponentActivity() {
+    protected open val uses_local_files = false
     protected open fun local_applications(): List<application_t>? = null
 
     private val catalog by lazy { c_catalog(this) }
@@ -173,7 +174,7 @@ open class c_main_activity : ComponentActivity() {
         if (selected == null || authorized != true || reading)
             return
 
-        if (packageName == "app.friz.space") {
+        if (uses_local_files) {
             select_snapshot.launch(arrayOf("*/*"))
             return
         }
