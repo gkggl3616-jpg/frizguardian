@@ -10,11 +10,29 @@ import app.friz.guardian.ocr.c_screen_ocr
 import app.friz.guardian.scanner.c_native_scanner
 import app.friz.guardian.scanner.value_type
 import app.friz.space.packages.c_guest_package_store
+import app.friz.space.vm.machine_profile_t
+import app.friz.space.vm.vm_probe_t
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
 class c_workspace_test {
+    @Test
+    fun adaptive_machine_settings() {
+        val gib = 1024L * 1024 * 1024
+        val device = vm_probe_t("16", 36, "arm64-v8a", 8 * gib, 5 * gib, 12 * gib, 8, 12)
+        val fast = machine_profile_t.select(device)
+        assertEquals(3584, fast.memory)
+        assertEquals(listOf("-accel", "kvm", "-accel", "tcg,thread=multi,tb-size=256"), fast.acceleration)
+        val standard = machine_profile_t.select(device.copy(memory_available = 4 * gib, kvm_api = -1))
+        assertFalse(standard.hardware)
+        assertEquals(2816, standard.memory)
+        val lite = machine_profile_t.select(device.copy(memory_available = 2 * gib, processors = 2, kvm_api = null))
+        assertEquals(2, lite.cores)
+        assertEquals(2048, lite.memory)
+        assertFalse(lite.acceleration.contains("kvm"))
+    }
+
     @Test
     fun boot_progress_handles_partial_lines() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

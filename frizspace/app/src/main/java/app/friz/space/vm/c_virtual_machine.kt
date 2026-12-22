@@ -9,18 +9,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.json.JSONObject
 
-class c_virtual_machine(private val store: c_image_store, private val transfer: File? = null) {
+class c_virtual_machine(private val store: c_image_store, profile: machine_profile_t, private val transfer: File? = null) {
     private val events = ConcurrentLinkedQueue<String>()
     @Volatile private var process: Process? = null
     @Volatile var display_boot = false
     @Volatile private var stopping = false
     private val command = listOf(
-        store.engine.absolutePath, "-machine", "virt,gic-version=3", "-accel", "tcg,thread=multi", "-cpu", "max",
-        "-smp", "4", "-m", "3072", "-nodefaults", "-nic", "none", "-display", "none", "-qmp", "stdio",
+        store.engine.absolutePath, "-machine", "virt,gic-version=3"
+    ) + profile.acceleration + listOf(
+        "-cpu", "max", "-object", "iothread,id=storage,poll-max-ns=0",
+        "-smp", profile.cores.toString(), "-m", profile.memory.toString(), "-nodefaults", "-nic", "none", "-display", "none", "-qmp", "stdio",
         "-serial", "file:serial.log", "-drive", "if=pflash,format=raw,readonly=on,file=firmware.fd",
         "-drive", "if=pflash,format=qcow2,file=efi_vars.fd", "-drive", "if=none,id=os,file=vda.qcow2,format=qcow2",
-        "-device", "virtio-blk-pci,drive=os,bootindex=1", "-drive", "if=none,id=data,file=vdb.qcow2,format=qcow2",
-        "-device", "virtio-blk-pci,drive=data", "-device", "virtio-gpu-pci,romfile=,xres=540,yres=960",
+        "-device", "virtio-blk-pci,drive=os,bootindex=1,iothread=storage", "-drive", "if=none,id=data,file=vdb.qcow2,format=qcow2",
+        "-device", "virtio-blk-pci,drive=data,iothread=storage", "-device", "virtio-gpu-pci,romfile=,xres=${profile.width},yres=${profile.height}",
         "-device", "virtio-rng-pci", "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci"
     )
 

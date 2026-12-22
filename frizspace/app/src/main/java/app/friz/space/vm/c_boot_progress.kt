@@ -6,6 +6,8 @@ import java.io.RandomAccessFile
 
 class c_boot_progress {
     private val packages = mutableSetOf<String>()
+    private val buffer = ByteArray(64 * 1024)
+    private val partial = StringBuilder()
     private var position = 0L
     private var stage = "Sanal donanım başlatılıyor…"
     private var changed_at = SystemClock.elapsedRealtime()
@@ -19,16 +21,25 @@ class c_boot_progress {
 
         RandomAccessFile(serial, "r").use { input ->
             input.seek(position)
-            val end = input.length()
-            while (input.filePointer < end && !completed) {
-                val line = input.readLine() ?: break
-                if (input.filePointer >= end) {
-                    input.seek(input.filePointer - 1)
-                    if (input.read() != '\n'.code)
+            while (!completed) {
+                val count = input.read(buffer)
+                if (count <= 0)
+                    break
+
+                position += count
+                val chunk = String(buffer, 0, count, Charsets.ISO_8859_1)
+                var start = 0
+                while (start < count && !completed) {
+                    val end = chunk.indexOf('\n', start)
+                    if (end == -1) {
+                        partial.append(chunk, start, count)
                         break
+                    }
+                    partial.append(chunk, start, end)
+                    accept(partial.toString())
+                    partial.clear()
+                    start = end + 1
                 }
-                position = input.filePointer
-                accept(line)
             }
         }
     }

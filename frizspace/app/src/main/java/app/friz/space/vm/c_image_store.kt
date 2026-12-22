@@ -6,6 +6,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.InputStream
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
@@ -17,8 +19,8 @@ class c_image_store(private val context: Context) {
 
     fun ready() = images.keys.all { File(directory, it).isFile } && File(directory, "firmware.fd").length() == firmware_size
 
-    suspend fun install(uri: Uri, progress: (Int) -> Unit) {
-        require(uri.scheme == "content" && !directory.exists())
+    suspend fun install(uri: Uri?, progress: (Int) -> Unit) {
+        require((uri == null || uri.scheme == "content") && !directory.exists())
         staging.deleteRecursively()
         check(staging.mkdir())
         try {
@@ -51,7 +53,20 @@ class c_image_store(private val context: Context) {
                     require(digest.digest().joinToString("") { "%02x".format(it) } == expected)
             }
 
-            requireNotNull(context.contentResolver.openInputStream(uri)).use { transfer(it, archive, archive_size, archive_hash) }
+            if (uri == null) {
+                val connection = URL(source).openConnection() as HttpsURLConnection
+                try {
+                    connection.connectTimeout = 20000
+                    connection.readTimeout = 45000
+                    connection.setRequestProperty("Accept-Encoding", "identity")
+                    check(connection.responseCode == 200)
+                    connection.inputStream.use { transfer(it, archive, archive_size, archive_hash) }
+                } finally {
+                    connection.disconnect()
+                }
+            } else
+                requireNotNull(context.contentResolver.openInputStream(uri)).use { transfer(it, archive, archive_size, archive_hash) }
+
             ZipFile(archive).use { zip ->
                 for ((name, length) in images) {
                     val entry = requireNotNull(zip.getEntry("LineageOS_on_arm64.utm/Data/$name"))

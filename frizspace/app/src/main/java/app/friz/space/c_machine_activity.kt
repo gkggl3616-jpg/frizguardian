@@ -27,12 +27,15 @@ import app.friz.space.ui.live_scan
 import app.friz.space.ui.machine_progress
 import app.friz.space.ui.machine_screen
 import app.friz.space.vm.c_image_store
+import app.friz.space.vm.c_vm_probe
+import app.friz.space.vm.machine_profile_t
 import app.friz.space.vm.c_virtual_machine
 import kotlinx.coroutines.*
 
 class c_machine_activity : ComponentActivity() {
     private val store by lazy { c_image_store(this) }
     private var machine: c_virtual_machine? = null
+    private val profile by lazy { machine_profile_t.select(c_vm_probe.inspect(this)) }
     private var ready by mutableStateOf(false)
     private var running by mutableStateOf(false)
     private var installing by mutableStateOf(false)
@@ -81,18 +84,21 @@ class c_machine_activity : ComponentActivity() {
                             Text("Bu motor ARM64 cihaz gerektirir. Motor dosyası bulunamadı veya çalıştırılamıyor.")
                         else if (!ready) {
                             Text("LineageOS 24 · ARM64", style = MaterialTheme.typography.titleMedium)
-                            Text("Topluluk imajını tarayıcıdan indir ve ZIP dosyasını açmadan seç. İndirme 1,12 GB. Kurulum için en az 6 GiB boş alan gerekir.")
+                            Text("1,12 GB topluluk imajı indirilir, doğrulanır ve kurulur. En az 6 GiB boş alan gerekir. İlk Android açılışı ayrıca zaman alır.")
                             Text("Deneysel sürüm. Sanal sistem çevrimdışı çalışır. Telefonundaki uygulamalar otomatik olarak aktarılmaz.")
-                            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+                            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { install(null) }) { Text("İndir ve kur · 1,12 GB") }
+                            TextButton(onClick = {
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c_image_store.source))) }
                                     .onFailure { status = "Tarayıcı açılamadı." }
-                            }) { Text("İmajı indir") }
+                            }) { Text("Tarayıcıdan indir") }
                             OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { picker.launch(arrayOf("*/*")) }) { Text("ZIP dosyasını seç") }
                         }
                         if (status.isNotEmpty())
                             Text(status, color = MaterialTheme.colorScheme.primary)
                         if (supported && ready) {
-                            Text("İlk açılış birkaç dakika sürebilir. Ekranı açık tut ve uygulamadan ayrılma. Sanal diskler cihazda saklanır.")
+                            Text("${profile.name} · ${profile.cores} çekirdek · ${profile.memory} MiB · ${profile.width}×${profile.height}", color = MaterialTheme.colorScheme.primary)
+                            Text(if (profile.hardware) "Önce KVM, gerekirse yazılımsal emülasyon." else "Yazılımsal emülasyon · İlk açılış uzun sürebilir.")
+                            Text("Sanal diskler cihazda saklanır. Açılış sırasında ekranı açık tut.")
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = share_apk, onCheckedChange = { share_apk = it })
                                 Text("APK’yı salt okunur USB ile paylaş")
@@ -113,7 +119,7 @@ class c_machine_activity : ComponentActivity() {
         }
     }
 
-    private fun install(uri: Uri) {
+    private fun install(uri: Uri?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         installing = true
         status = ""
@@ -126,7 +132,7 @@ class c_machine_activity : ComponentActivity() {
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                status = "Kurulum başarısız. İndirilen ZIP dosyasını ve boş alanı kontrol et."
+                status = "Kurulum tamamlanamadı. Bağlantıyı ve boş alanı kontrol et veya ZIP dosyasını seç."
             } finally {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 installing = false
@@ -144,7 +150,7 @@ class c_machine_activity : ComponentActivity() {
             return
         }
 
-        val session = c_virtual_machine(store, transfer)
+        val session = c_virtual_machine(store, profile, transfer)
         booted = false
         machine = session
         running = true
