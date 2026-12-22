@@ -1,0 +1,64 @@
+package app.friz.space
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import androidx.test.platform.app.InstrumentationRegistry
+import app.friz.guardian.ocr.c_screen_ocr
+import app.friz.guardian.scanner.c_native_scanner
+import app.friz.guardian.scanner.value_type
+import app.friz.space.packages.c_guest_package_store
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class c_workspace_test {
+    @Test
+    fun scan_all_types_and_boundaries() {
+        for (type in value_type.entries) {
+            val pattern = requireNotNull(type.encode("73"))
+            val data = pattern + byteArrayOf(-1) + pattern
+            assertArrayEquals(intArrayOf(0, pattern.size + 1), c_native_scanner.scan(data, pattern))
+            assertTrue(c_native_scanner.scan(ByteArray(0), pattern).isEmpty())
+        }
+
+        assertArrayEquals(intArrayOf(0, 1, 2), c_native_scanner.scan(ByteArray(4), ByteArray(2)))
+        assertTrue(c_native_scanner.scan(ByteArray(4), byteArrayOf(1)).isEmpty())
+    }
+
+    @Test
+    fun crop_numeric_label() {
+        val bitmap = Bitmap.createBitmap(900, 360, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 112f
+        }
+        canvas.drawText("24580", 42f, 148f, paint)
+        canvas.drawText("99999", 42f, 320f, paint)
+        val result = runBlocking { c_screen_ocr().read(bitmap, Rect(0, 0, 500, 185)) }
+        assertTrue(result.candidates.any { it.value == "24580" })
+        assertFalse(result.candidates.any { it.value == "99999" })
+    }
+
+    @Test
+    fun replace_and_remove_import() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = c_guest_package_store(context)
+        val name = "com.android.settings"
+        assertTrue(store.guardian_bundled())
+        assertTrue(store.packages().isEmpty())
+        assertFalse(store.installed_packages().any { it.package_name == context.packageName })
+        try {
+            repeat(2) { store.import_installed(name) }
+            assertEquals(name, store.packages().single().package_name)
+        } finally {
+            store.remove(name)
+        }
+        assertTrue(store.packages().isEmpty())
+        assertTrue(store.installed_packages().any { it.package_name == name })
+    }
+}

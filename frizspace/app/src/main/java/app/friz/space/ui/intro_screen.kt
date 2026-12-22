@@ -25,8 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.friz.space.R
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.graphics.drawscope.clipPath
 
 private val mint_light = Color(0xff91f9e6)
 private val blue_light = Color(0xff6684ff)
@@ -37,7 +36,7 @@ fun intro_screen(finished: () -> Unit) {
     val progress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(durationMillis = 3000, easing = LinearEasing))
+        progress.animateTo(1f, tween(durationMillis = 3800, easing = LinearEasing))
         finished()
     }
 
@@ -47,20 +46,14 @@ fun intro_screen(finished: () -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height * 0.43f)
             val radius = size.minDimension * 0.19f
-            val reveal = (phase * 2.9f).coerceIn(0f, 1f)
+            val reveal = phase.interval(0.27f, 0.53f)
             val glow = (0.3f + reveal * 0.7f)
 
             drawRect(
-                Brush.radialGradient(listOf(Color(0xff172d48).copy(alpha = glow), midnight), center, size.maxDimension * 0.56f)
+                Brush.radialGradient(listOf(Color(0xff24365e).copy(alpha = glow), midnight), center, size.maxDimension * 0.56f)
             )
 
-            for (index in 0 until 36) {
-                val angle = index * 2.3999632f
-                val distance = radius * (1.8f + (index % 9) * 0.33f - reveal * 0.24f)
-                val position = Offset(center.x + cos(angle) * distance, center.y + sin(angle) * distance)
-
-                drawCircle(mint_light.copy(alpha = (0.10f + (index % 5) * 0.055f) * glow), radius = (1.1f + (index % 3) * 0.9f).dp.toPx(), center = position)
-            }
+            star_flight(center, radius, phase)
 
             val orbit = radius * 1.45f
 
@@ -98,16 +91,32 @@ fun intro_screen(finished: () -> Unit) {
             }
 
             drawPath(mark, Brush.linearGradient(listOf(Color.White.copy(alpha = reveal), mint_light.copy(alpha = reveal * 0.92f), blue_light.copy(alpha = reveal)), point(16f, 13f), point(32f, 35f)))
+
+            val sweep = phase.interval(0.54f, 0.86f)
+            if (sweep > 0f && sweep < 1f) {
+                val beam = center.x + radius * (sweep * 3f - 1.5f)
+                clipPath(mark) {
+                    drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White, Color.Transparent), Offset(beam, center.y), Offset(beam + radius * 0.32f, center.y + radius * 0.12f)))
+                }
+            }
+
+            light_burst(center, radius, phase)
         }
 
+        val title = phase.interval(0.46f, 0.71f)
         Text(
             stringResource(R.string.studio_name),
             color = MaterialTheme.colorScheme.onBackground,
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 5.sp,
+            letterSpacing = (10f - title * 5f).sp,
             modifier = Modifier.align(Alignment.Center).offset(y = 128.dp)
-                .graphicsLayer { alpha = ((phase - 0.17f) * 4f).coerceIn(0f, 1f) }
+                .graphicsLayer {
+                    alpha = title
+                    translationY = (1f - title) * 32.dp.toPx()
+                    scaleX = 0.82f + title * 0.18f
+                    scaleY = scaleX
+                }
         )
 
         TextButton(onClick = finished, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)) {

@@ -16,8 +16,8 @@
         android:theme="@style/Theme.FrizSpace"
         android:usesCleartextTraffic="false">
 
-        <activity android:name=".c_guardian_activity" android:exported="false" />
-        <activity android:name=".c_main_activity" android:exported="true">
+        <activity android:name=".c_guardian_activity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="false" />
+        <activity android:name=".c_main_activity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

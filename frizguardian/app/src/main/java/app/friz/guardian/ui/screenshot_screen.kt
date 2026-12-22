@@ -110,7 +110,11 @@ fun screenshot_screen(
             Text(message, color = MaterialTheme.colorScheme.error)
 
         if (result != null) {
-            TextButton(onClick = region_changed) {
+            TextButton(onClick = {
+                start = Offset.Zero
+                end = Offset(1f, 1f)
+                region_changed()
+            }) {
                 Text(stringResource(R.string.select_new_region))
             }
 

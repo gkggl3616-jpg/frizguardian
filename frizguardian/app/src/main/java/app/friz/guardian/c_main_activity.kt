@@ -131,7 +131,7 @@ open class c_main_activity : ComponentActivity() {
                 authorized = result.first
                 applications = result.second
 
-                if (selected != null && applications.none { it.package_name == selected?.package_name })
+                if (selected != null && applications.none { it == selected })
                     clear_selection()
             } catch (exception: CancellationException) {
                 throw exception
@@ -335,6 +335,9 @@ open class c_main_activity : ComponentActivity() {
     private fun use_screen_value(candidate: String) {
         if (authorized != true || selected == null || screen_result?.candidates?.none { it.value == candidate } != false)
             return
+
+        if (selected_type.encode(candidate) == null)
+            selected_type = value_type.double
 
         value = candidate
         matches = null

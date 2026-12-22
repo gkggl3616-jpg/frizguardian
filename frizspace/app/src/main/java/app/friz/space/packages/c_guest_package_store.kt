@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import java.io.File
+import java.io.InputStream
 import java.nio.file.Files
 import java.util.Locale
 
@@ -14,6 +15,7 @@ class c_guest_package_store(private val context: Context) {
     private val preferences = context.getSharedPreferences("guest_packages", Context.MODE_PRIVATE)
     private val package_manager = context.packageManager
 
+    @Synchronized
     fun packages(): List<guest_package_t> =
         preferences.all.values.mapNotNull { value ->
             val directory = (value as? String)?.let(::stored_directory) ?: return@mapNotNull null
@@ -43,7 +45,7 @@ class c_guest_package_store(private val context: Context) {
             val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("APK unavailable")
 
             stream.use { source ->
-                File(directory, base_apk).outputStream().use { destination -> source.copyTo(destination) }
+                copy_apk(source, File(directory, base_apk))
             }
         }
     }
@@ -60,10 +62,30 @@ class c_guest_package_store(private val context: Context) {
             for ((index, path) in paths.withIndex()) {
                 val destination = File(directory, if (index == 0) base_apk else "split_$index.apk")
                 File(path).inputStream().use { source ->
-                    destination.outputStream().use { output -> source.copyTo(output) }
+                    copy_apk(source, destination)
                 }
             }
         }
+    }
+
+    private fun copy_apk(source: InputStream, destination: File) {
+        val available = requireNotNull(destination.parentFile).usableSpace - reserve_bytes
+        require(available > 0)
+        val buffer = ByteArray(copy_buffer_size)
+        var copied = 0L
+
+        destination.outputStream().buffered().use { output ->
+            while (true) {
+                val count = source.read(buffer)
+                if (count < 0)
+                    break
+
+                require(count > 0 && copied + count <= available)
+                output.write(buffer, 0, count)
+                copied += count
+            }
+        }
+        require(copied > 0)
     }
 
     @Synchronized
@@ -124,6 +146,8 @@ class c_guest_package_store(private val context: Context) {
 
     companion object {
         const val guardian_package = "app.friz.guardian"
+        private const val reserve_bytes = 128L * 1024 * 1024
+        private const val copy_buffer_size = 64 * 1024
         private const val base_apk = "base.apk"
     }
 }

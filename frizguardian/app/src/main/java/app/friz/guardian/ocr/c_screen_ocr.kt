@@ -20,13 +20,12 @@ class c_screen_ocr {
         require(area.width() >= minimum_region && area.height() >= minimum_region)
 
         val cropped = Bitmap.createBitmap(source, area.left, area.top, area.width(), area.height())
-        val enhanced = enhance(cropped, false)
-        val inverted = enhance(cropped, true)
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val readings = mutableListOf<String>()
 
         try {
-            for (image in listOf(cropped, enhanced, inverted)) {
+            for (pass in 0 until 3) {
+                val image = if (pass == 0) cropped else enhance(cropped, pass == 2)
                 try {
                     readings.add(recognizer.process(InputImage.fromBitmap(image, 0)).await().text)
                 } catch (exception: CancellationException) {
@@ -50,10 +49,10 @@ class c_screen_ocr {
 
     private fun enhance(source: Bitmap, invert: Boolean): Bitmap {
         val longest = maxOf(source.width, source.height)
-        val scale = (target_edge.toFloat() / longest).coerceAtLeast(1f).coerceAtMost(maximum_upscale)
+        val scale = (target_edge.toFloat() / longest).coerceAtMost(maximum_upscale)
 
-        val width = (source.width * scale).roundToInt()
-        val height = (source.height * scale).roundToInt()
+        val width = (source.width * scale).roundToInt().coerceAtLeast(1)
+        val height = (source.height * scale).roundToInt().coerceAtLeast(1)
         val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
 
         val saturation = ColorMatrix().apply { setSaturation(0f) }
